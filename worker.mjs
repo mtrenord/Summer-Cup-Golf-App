@@ -42,6 +42,12 @@ async function preloadCourses(db){
  writes.push(db.prepare('INSERT OR IGNORE INTO settings(k,value) VALUES(?,1)').bind(key));
  await db.batch(writes);
 }
+function activateStartingCards(round){
+ if(round.closed)return;
+ for(const card of Object.values(round.cards)){
+  if(card.status==='invited')card.status='playing';
+ }
+}
 async function getState(db,me){
  await preloadCourses(db);
  const [p,records,settings]=await db.batch([db.prepare('SELECT id,name,hcp,admin FROM players ORDER BY name'),db.prepare('SELECT id,kind,body,revision FROM records ORDER BY id DESC'),db.prepare("SELECT value FROM settings WHERE k='season'")]);
@@ -50,7 +56,7 @@ async function getState(db,me){
  const def=settings.results[0]?.value??types.season.at(-1)?.id;
  for(const s of types.season)s.default=s.id===def;
  // Correction reasons are retained for administration and never needed on the board.
- for(const r of types.round)delete r.corrections;
+ for(const r of types.round){activateStartingCards(r);delete r.corrections;}
  const queue=me.admin?{registrations:(await db.prepare('SELECT id,email,name,hcp,submitted FROM registrations ORDER BY submitted,id').all()).results}:{};
  return {...queue,me:me.id,players:p.results,courses:types.course,seasons:types.season,rounds:types.round};
 }
@@ -87,7 +93,7 @@ function updateCard(r,me,d){
  }else if(d.action==='finish'){
   check(own&&c.status==='playing'&&Object.keys(c.scores).length,'Score at least one hole before finishing.');c.status='finished';
  }else if(d.action==='absent'){
-  check(manager&&c.status==='invited','Only an invited player can be marked as a no-show.');c.status='no-show';
+  check(manager&&c.status==='playing'&&!Object.keys(c.scores).length,'Only an active player with no scores can be marked as a no-show.');c.status='no-show';
  }else if(d.action==='withdraw'){
   check((manager||own)&&['playing','invited'].includes(c.status),'Cannot withdraw this player.');c.status='withdrawn';
  }else throw Error('Unknown action.');
@@ -141,13 +147,14 @@ async function action(db,me,d){
   await getRecord(db,'season',d.season);
   const ids=new Set((await db.prepare('SELECT id FROM players').all()).results.map(x=>x.id));
   check(Array.isArray(d.players)&&d.players.length,'Choose at least one player.');
-  const cards={};for(const p of d.players){check(ids.has(p.id),'Unknown player.');cards[p.id]={hcp:integer(p.hcp,-18,54),status:'invited',scores:{},version:0};}
+  const cards={};for(const p of d.players){check(ids.has(p.id),'Unknown player.');cards[p.id]={hcp:integer(p.hcp,-18,54),status:'playing',scores:{},version:0};}
   return create(db,'round',{creator:me.id,stamp:Math.floor(Date.now()/1000),closed:false,course,season:d.season,start:integer(d.start,1,18),cards});
  }
  default:
   // A collision on another player's card can be safely retried.
   for(let attempt=0;attempt<5;attempt++){
    const r=await getRecord(db,'round',d.id),revision=r.revision;delete r.revision;delete r.id;
+   activateStartingCards(r);
    updateCard(r,me,d);
    const result=await db.prepare('UPDATE records SET body=?,revision=revision+1 WHERE id=? AND revision=?').bind(JSON.stringify(r),d.id,revision).run();
    if(result.meta.changes)return;

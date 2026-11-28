@@ -111,7 +111,7 @@ function helpView(){
  const playerHelp=[
   topic('Start, join or resume a round', `<p>Tap <b>Summer Cup</b> in the top-left to open <b>Rounds</b>.</p>
    <ul><li><b>Start a group.</b> Select <b>Create round</b>, choose the course, season and starting hole, then tick the players and check their round handicaps. Select <b>Start round</b>.</li>
-   <li><b>Join the group.</b> Find the group under <b>Rounds → Active rounds</b> and tap <b>Join round</b>. Any registered player can join while the round is open. Players added during setup use their assigned round handicap. Anyone joining later uses their current profile handicap.</li>
+   <li><b>Join the group.</b> Players selected during setup join automatically with their assigned round handicap. Other registered players can tap <b>Join round</b> under <b>Rounds → Active rounds</b> while the round is open and use their current profile handicap.</li>
    <li><b>Return to your card.</b> Choose <b>Resume scoring</b>. Use the arrows beside the hole number or open <b>Scorecard</b> and tap the hole you want.</li></ul>`),
   topic('Enter strokes and read hole points', `<p>Check the hole number, then tap <b>Par</b> to record par or use <b>−</b> and <b>+</b> to set your actual strokes. On a blank hole, the first tap on + records one over par and − records one under. Each change saves automatically. If you lose your connection, scoring pauses until the app can check the saved card.</p>
    <p><b>Shots received</b> is your handicap allowance for this hole. Matching par after novelty and handicap adjustments earns 2 Stableford points. Each stroke better earns one more point, and each stroke worse earns one fewer, down to zero.</p>
@@ -132,7 +132,7 @@ function helpView(){
    <p>For an existing player, choose <b>Update player profile</b>, select the player and tap <b>Edit profile</b>. Update their name or handicap. To give them club administration rights, tick <b>Grant club administrator access</b> and tap <b>Save profile</b>.</p>`)+
   topic('Set up courses, seasons and the default season', `<p>Under <b>Admin → Create course</b>, enter each hole’s par, length in metres and stroke index. Use every stroke index from 1 to 18 once. <b>Edit a course</b> updates the details for future rounds.</p>
    <p>Under <b>Create season</b>, set the qualifying round and hole requirements. <b>Edit a season</b> updates eligibility for finished cards in that season. To preselect a season for new rounds, open <b>Default season</b>, choose it and tap <b>Save default</b>.</p>`)+
-  topic('Manage round participation', `<p>On the round leaderboard, expand <b>Manage participation</b>. Admins and the round creator can mark an invited player as a <b>No-show</b> or withdraw an invited or playing player. Review the player’s name before confirming. The leaderboard becomes final when every card is finished, withdrawn or marked as a no-show.</p>`):'';
+  topic('Manage round participation', `<p>On the round leaderboard, expand <b>Manage participation</b>. Admins and the round creator can mark an active player with no scores as a <b>No-show</b> or withdraw an active player. Review the player’s name before confirming. The leaderboard becomes final when every card is finished, withdrawn or marked as a no-show.</p>`):'';
  return '<h1>Help</h1>'+playerHelp.join('')+adminHelp;
 }
 function roundsView(){
@@ -152,7 +152,7 @@ function playerPicker(){
   return `<div class="invite-row"><label class="invite-choice"><input type="checkbox" name="p" value="${p.id}" ${selected?'checked':''} onchange="updatePicker(this.form)"><span>${esc(p.name)}</span></label>
    <label class="invite-hcp" ${selected?'':'hidden'}>Round HC<input aria-label="Round handicap for ${esc(p.name)}" type="number" name="h${p.id}" value="${p.hcp}" min="-18" max="54" required ${selected?'':'disabled'}></label></div>`;
  }).join('');
- return `<fieldset class="invite-list"><legend>Starting players</legend><p>Other players can join from the home screen while the round is open.</p>
+ return `<fieldset class="invite-list"><legend>Starting players</legend><p>Selected players join immediately and can be scored for. Other players can join while the round is open.</p>
  <label>Find a player<input type="search" name="playerSearch" oninput="updatePicker(this.form)" placeholder="Search by name"></label>
  <p class="invite-count" aria-live="polite">1 selected</p>${rows}<p class="no-players" hidden>No matching players.</p></fieldset>`;
 }
@@ -261,7 +261,7 @@ function boardView(){
  const rows=entries.map(({id,c,t})=>row([button(nameOf(id),'pid='+id+";go('Card')",'link'),esc(c.status),t.played,strokes(t,'raw'),strokes(t,'adj'),t.points])).join('');
  let actions='';
  for(const {id,c} of entries){
- if(manager(r)&&c.status==='invited')actions+=button('No-show · '+nameOf(id),"changeStatus('absent',"+id+")");
+ if(manager(r)&&c.status==='playing'&&!t.played)actions+=button('No-show · '+nameOf(id),"changeStatus('absent',"+id+")");
  if((manager(r)||id===state.me)&&['invited','playing'].includes(c.status))actions+=button('Withdraw · '+nameOf(id),"changeStatus('withdraw',"+id+")");
  }
  const own=r.cards[state.me];let resume='';
