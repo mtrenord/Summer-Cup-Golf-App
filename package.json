@@ -1,0 +1,1 @@
+{"name":"summer-cup","private":true,"type":"module","scripts":{"dev":"node dev.mjs","build":"node build.mjs","test":"node build.mjs && node verify.mjs"}}

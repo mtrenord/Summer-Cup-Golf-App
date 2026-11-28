@@ -1,0 +1,54 @@
+*{box-sizing:border-box}body{margin:0;color:white;background:#203549;font:16px/1.45 system-ui,sans-serif}header{background:#182c3d;color:#fff;padding:18px max(5vw,20px);display:flex;align-items:center;justify-content:space-between}nav{display:flex;gap:5px;flex-wrap:wrap;background:#edf3f6;padding:6px max(5vw,12px)}main{max-width:900px;margin:32px auto;padding:0 16px 64px}h1,h2,h3,p{margin:0 0 .65em}h1,h2{font-family:system-ui,sans-serif}h1{font-size:clamp(32px,7vw,50px);font-weight:700;letter-spacing:-.035em}h2{font-size:25px}section,details{color:#192f3d;padding:clamp(14px,3vw,26px);background:#ffffff;border:1px solid #d5dfe5;border-radius:14px;margin:12px 0}button,select,input{font:inherit;border-radius:8px;padding:9px 12px;border:1px solid #a2b5c2}button{background:#edf3f6;color:#203549;cursor:pointer;min-height:44px;font-weight:600}button.primary,button[aria-pressed=true]{color:white;background:#203549}button:disabled{opacity:.45;cursor:default}nav button{background:transparent;border:0}nav button.current{background:#dce8f0}input,select{background:#fff;max-width:100%}label{display:grid;gap:3px;margin-bottom:10px}label.inline{display:inline-flex;align-items:center;gap:8px}summary{cursor:pointer;font-weight:650}details[open] summary{margin-bottom:14px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row>*{margin-bottom:0}.metric{font:500 52px system-ui,sans-serif;color:#203549}.small,small{color:#4e6371}table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:right;padding:8px 5px;border-bottom:1px solid #dde5e7}th:first-child,td:first-child{text-align:left}th{font-size:12px;color:#4e6371}.scroll{overflow-x:auto}.total{font-weight:700;background:#edf3f6}#alert:not(:empty){color:#192f3d;background:#e2edf4;padding:10px 5vw}.holegrid{display:grid;grid-template-columns:38px repeat(3,1fr);gap:5px;align-items:center;margin:5px 0}.holegrid input{width:100%}form{max-width:620px}#login{max-width:400px}#scoring{border-top:5px solid #718694}.controls button{min-width:60px;font-size:20px}.badge{display:inline-block;background:#edf3f6;border-radius:20px;padding:3px 10px;font-size:13px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #4784ae}button.link{background:none;border:0;text-decoration:underline;padding:3px}
+
+header{position:relative;gap:12px;z-index:2}
+.home-button{flex-shrink:0;padding:0;border:0;background:transparent;color:inherit;font:700 23px system-ui,sans-serif}
+#who{margin-left:auto;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#menu{margin:0;padding:0;background:none;border:0;color:inherit}
+#menu summary{width:44px;height:44px;display:grid;place-items:center;list-style:none;margin:0;border:1px solid #ffffff60;border-radius:10px}
+#menu summary::-webkit-details-marker{display:none}
+.hamburger{width:21px;height:16px;border-block:2px solid currentColor;display:grid;align-items:center}
+.hamburger::before{content:'';border-top:2px solid}
+#nav{position:absolute;right:max(5vw,20px);top:calc(100% - 8px);width:min(230px,90vw);display:grid;background:#ffffff;border:1px solid #d5dfe5;border-radius:12px;padding:6px;box-shadow:0 12px 32px #13233230}
+#nav button{text-align:left}
+summary:focus-visible{outline:3px solid #75b8e5}
+main:has(.score-page){max-width:650px;margin:0 auto;padding:0 clamp(10px,3vw,22px) 40px}
+.hole-head{text-align:center;color:white;padding:20px 0 6px}
+.hole-head p{margin:0;color:#e6eef1}
+.course{font-weight:600}
+.hole-switch{display:flex;align-items:center;justify-content:center;gap:16px;margin:12px 0}
+.hole-switch button{background:transparent;color:white;border:1px solid #ffffff63;border-radius:50%;width:44px;font-size:22px;padding:0}
+.hole-switch h1{width:76px;height:76px;border-radius:50%;display:grid;align-content:center;margin:0;background:#fff;color:#203549;font:700 34px/1 system-ui}
+.hole-switch small{font:600 13px/1.3 system-ui}
+#scoring{border:0;border-radius:20px;background:white;color:#192f3d;padding:clamp(15px,4vw,28px)}
+.player-line,.adjusted{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #dde5e7;padding-bottom:12px}
+.player-line h2{font:700 clamp(20px,5vw,28px)/1.2 system-ui;margin:0;overflow-wrap:anywhere}
+.player-line strong{background:#edf3f6;border-radius:7px;padding:6px 10px;white-space:nowrap}
+.stepper{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;align-items:center;text-align:center;padding:18px clamp(4px,5vw,45px)}
+.stepper button{border:2px solid #254359;background:white;color:#203549;border-radius:50%;width:60px;height:60px;font:400 38px/1 system-ui;padding:0}
+.stepper b{display:block;font:700 46px/1.1 system-ui;font-variant-numeric:tabular-nums}
+.score-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.score-stats div{background:#edf3f6;border-radius:8px;padding:9px 3px;font-size:14px;font-weight:600}
+.score-stats div:last-child{background:#203549;color:white}
+.score-stats b{display:block;font-size:24px}
+.quick-score,.round-links{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.quick-score button{border-radius:30px;padding-inline:22px;background:white;border-color:#385765}
+.quick-score{margin-top:16px}
+.adjusted{margin:8px 0 14px;padding-bottom:6px;font-size:14px}
+#scoring h3{font-size:16px}
+.round-links button{background:transparent;border-color:#718694;color:white}
+
+main > button.primary{background:white;color:#203549}
+.badge{color:#203549}
+input,select{color:#192f3d;accent-color:#203549}
+
+.invite-list{margin:20px 0 16px;padding:0;border:0;min-width:0}
+.invite-list legend{font-size:20px;font-weight:700;padding:0}
+.invite-list p{font-size:14px}
+.invite-row{display:flex;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid #d5dfe5;padding:6px 8px}
+.invite-row:has(:checked){background:#edf3f6}
+.invite-choice{display:flex;align-items:center;gap:10px;flex:1;margin:0;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+.invite-choice input{width:20px;height:20px;flex:none}
+.invite-hcp{font-size:12px;font-weight:600;margin:0}
+.invite-hcp input{width:70px;font-size:16px}
+.invite-row[hidden],.invite-hcp[hidden]{display:none}
+.invite-count{font-weight:650}
