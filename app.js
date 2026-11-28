@@ -179,8 +179,11 @@ function setupView(){
 }
 function join(id){rid=id;pid=state.me;const r=round();send({action:'join',id,player:pid,version:card()?.version??0},()=>{page='Score';hole=r.start;});}
 const nNames={A:'Asterisk',D:'Par 3 Driver',L:'Lefty/Righty'};
+const participates = r => ['playing','finished'].includes(r.cards[state.me]?.status);
+const canScore = (r,c) => c.status==='finished'?manager(r):!r.closed&&participates(r)&&c.status==='playing';
+function selectScoringPlayer(player){pid=player;draw();}
 function scoreView(){
- const r=round(),c=card(),h=r.course.holes[hole-1],v=result(r,c,hole),s=c.scores[hole],locked=!online;
+ const r=round(),c=card(),h=r.course.holes[hole-1],v=result(r,c,hole),s=c.scores[hole],editable=canScore(r,c),locked=!online||!editable;
  const novelty=Object.keys(nNames).map(f=>{
  const used=Object.entries(c.scores).some(([n,entry])=>+n!==hole && entry.flags.includes(f) && (f!=='A'||(+n<=9)===(hole<=9)));
  const active=s?.flags.includes(f);
@@ -196,6 +199,8 @@ function scoreView(){
      <p>Par ${h.par} · ${h.metres} m · Stroke index ${h.si}</p>
    </div>
    <section id="scoring">
+     <label>Scoring for<select onchange="selectScoringPlayer(+this.value)">${options(Object.keys(r.cards).map(id=>({id,name:nameOf(id)})),pid)}</select></label>
+     ${editable?'':'<p>Score entry is unavailable for this card.</p>'}
      <div class="player-line"><h2>${esc(nameOf(pid))}</h2><strong aria-label="Round handicap ${c.hcp}">HC ${c.hcp}</strong></div>
      <div class="stepper">${step('Decrease strokes','minus','−')}<div><b>${v?v.raw:'—'}</b><small>Actual strokes</small></div>${step('Increase strokes','plus','+')}</div>
      <div class="score-stats"><div>Shots received<b>${shots(c.hcp,h.si)}</b></div><div>Hole points<b>${holePointsDisplay(v)}</b></div><div>Total points<b>${totalPoints}</b></div></div>
@@ -203,12 +208,14 @@ function scoreView(){
      <div class="adjusted"><span>Adjusted strokes <b>${v?v.adj:'—'}</b></span>${button('Clear score',"editScore('clear')",'link',locked||!s)}</div>
      <h3>Novelties</h3><div class="row">${novelty}</div>
    </section>
-   <div class="round-links">${button('Scorecard',"go('Card')")}${button('Live leaderboard',"go('Round board')")}${c.status==='playing'?button('Finish my card',"changeStatus('finish',"+pid+")",'',locked):''}</div>
+   <div class="round-links">${button('Scorecard',"go('Card')")}${button('Live leaderboard',"go('Round board')")}${pid===state.me&&c.status==='playing'?button('Finish my card',"changeStatus('finish',"+pid+")",'',locked):''}</div>
  </div>`;
 }
 function editScore(mode,flag){
  if(!online||pending)return;
- const r=round(),c=card(),old=c.scores[hole],par=r.course.holes[hole-1].par;
+ const r=round(),c=card();
+ if(!canScore(r,c))return;
+ const old=c.scores[hole],par=r.course.holes[hole-1].par;
  let s=old?{raw:old.raw,flags:[...old.flags]}:{raw:par,flags:[]};
  if(mode==='clear')s=null;
  else if(mode==='pickup')s={raw:'P',flags:[]};
@@ -216,7 +223,7 @@ function editScore(mode,flag){
  else if(mode==='plus'||mode==='minus')s.raw=Math.max(1,Math.min(99,(typeof s.raw==='number'?s.raw:par)+(mode==='plus'?1:-1)));
  else if(mode==='flag')s.flags=s.flags.includes(flag)?s.flags.filter(f=>f!==flag):[...s.flags,flag];
  let reason='';if(c.status==='finished'){reason=prompt('Reason for correcting this finished card (1–120 characters)');if(!reason?.trim())return;}
- send({action:'score',id:rid,player:pid,version:c.version,hole,score:s,reason});
+ return send({action:'score',id:rid,player:pid,version:c.version,hole,score:s,reason});
 }
 function changeStatus(action,player){
  const r=round(),c=r.cards[player],t=totals(r,c);
@@ -239,7 +246,7 @@ async function confirmStatus(){
  await send({action,player,id,version},()=>{page='Round board';note({finish:'Card finished. Season standings updated.',withdraw:'Player withdrawn.',absent:'Player marked as a no-show.'}[action]);});
 }
 function cardView(){
- const r=round(),c=card(),canEdit=c.status==='playing'&&pid==state.me||c.status==='finished'&&manager(r);
+ const r=round(),c=card(),canEdit=canScore(r,c);
  let rows='';
  for(let n=1;n<=18;n++){
  const v=result(r,c,n),flags=c.scores[n]?.flags.map(f=>nNames[f]).join(', ');
@@ -258,7 +265,7 @@ function boardView(){
  if((manager(r)||id===state.me)&&['invited','playing'].includes(c.status))actions+=button('Withdraw · '+nameOf(id),"changeStatus('withdraw',"+id+")");
  }
  const own=r.cards[state.me];let resume='';
- if(own?.status==='playing')resume=button('My scoring','pid=state.me;go("Score")','primary');
+ if(participates(r)&&!r.closed&&Object.values(r.cards).some(c=>c.status==='playing'))resume=button('Open scoring','pid=state.me;go("Score")','primary');
  if(!r.closed&&(!own||own.status==='invited'))resume=button('Join round','join('+rid+')','primary');
  return '<h1>Round leaderboard</h1><p>'+esc(r.course.name)+' · '+today(r)+' · '+(r.closed?'Final':'Live')+'</p>'+section('Standings',table(['Player','Status','Holes','Actual','Adjusted','Points'],rows))+resume+(actions?'<details><summary>Manage participation</summary><div class="row">'+actions+'</div></details>':'');
 }

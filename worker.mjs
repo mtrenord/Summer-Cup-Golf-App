@@ -66,7 +66,8 @@ function updateCard(r,me,d){
  check(c.version===d.version,'This card changed. Review the latest scores and try again.');
  if(d.action==='score'){
   const finished=c.status==='finished';
-  check(finished?manager:own&&c.status==='playing','Score entry is unavailable.');
+  const participant=['playing','finished'].includes(r.cards[me.id]?.status);
+  check(finished?manager:!r.closed&&participant&&c.status==='playing','Score entry is unavailable.');
   const n=integer(d.hole,1,18),before=c.scores[n]??null,s=d.score;
   if(s===null)delete c.scores[n];
   else{
