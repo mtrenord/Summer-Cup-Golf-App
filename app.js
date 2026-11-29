@@ -115,8 +115,8 @@ function helpView(){
    <li><b>Return to your card.</b> Choose <b>Resume scoring</b>. Use the arrows beside the hole number or open <b>Scorecard</b> and tap the hole you want.</li></ul>`),
   topic('Score for another player and finish their card', `<ol>
    <li>On <b>Rounds → Active rounds</b>, join the group if needed, then tap <b>Resume scoring</b>.</li>
-   <li>Open <b>Scoring for</b> and select the player whose card you’re marking. Check their name and the hole number before entering strokes.</li>
-   <li>Tap <b>Par</b> or adjust the strokes with <b>+</b> and <b>−</b>. Use <b>Pick up</b> if they picked up. Each change saves to the selected card. Use the hole arrows to continue, or choose another name under <b>Scoring for</b> to switch cards.</li>
+   <li>Tap the player’s name at the top of the scorecard to switch players. Check their name and the hole number before entering strokes.</li>
+   <li>Tap <b>Par</b> or adjust the strokes with <b>+</b> and <b>−</b>. Use <b>Pick up</b> if they picked up. Each change saves to the selected card. Use the hole arrows to continue, or tap the player’s name to switch cards.</li>
    <li>After at least one scored hole, select the player again and tap the button with their name, for example <b>Finish Benny’s card</b>. Review the player, points and any unscored holes, then tap <b>Finish card</b> to confirm.</li>
    </ol><p>Other players can keep scoring until every card is finished, withdrawn or marked as a no-show.</p>`),
   topic('Enter strokes and read hole points', `<p>Check the hole number, then tap <b>Par</b> to record par or use <b>−</b> and <b>+</b> to set your actual strokes. On a blank hole, the first tap on + records one over par and − records one under. Each change saves automatically. If you lose your connection, scoring pauses until the app can check the saved card.</p>
@@ -207,9 +207,8 @@ function scoreView(){
      <p>Par ${h.par} · ${h.metres} m · Stroke index ${h.si}</p>
    </div>
    <section id="scoring">
-     <label>Scoring for<select onchange="selectScoringPlayer(+this.value)">${options(Object.keys(r.cards).map(id=>({id,name:nameOf(id)})),pid)}</select></label>
      ${editable?'':'<p>Score entry is unavailable for this card.</p>'}
-     <div class="player-line"><h2>${esc(nameOf(pid))}</h2><strong aria-label="Round handicap ${c.hcp}">HC ${c.hcp}</strong></div>
+     <div class="player-line"><label class="player-picker"><span aria-hidden="true">${esc(nameOf(pid))}</span><select aria-label="Scoring for" onchange="selectScoringPlayer(+this.value)">${options(Object.keys(r.cards).map(id=>({id,name:nameOf(id)})),pid)}</select></label><strong aria-label="Round handicap ${c.hcp}">HC ${c.hcp}</strong></div>
      <div class="stepper">${step('Decrease strokes','minus','−')}<div><b>${v?v.raw:'—'}</b><small>Actual strokes</small></div>${step('Increase strokes','plus','+')}</div>
      <div class="score-stats"><div>Shots received<b>${shots(c.hcp,h.si)}</b></div><div>Hole points<b>${holePointsDisplay(v)}</b></div><div>Total points<b>${totalPoints}</b></div></div>
      <div class="quick-score">${button('Par '+h.par,"editScore('par')",'',locked)}${button('Pick up',"editScore('pickup')",'',locked)}</div>
