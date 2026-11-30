@@ -1,5 +1,8 @@
 {
   "project_id": "appgprj_6b095beacff08191a5460eceaf5bcec8",
   "d1": "DB",
-  "r2": null
+  "r2": null,
+  "capabilities": [
+    "mcp"
+  ]
 }

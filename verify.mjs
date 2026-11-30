@@ -3,12 +3,16 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import worker from './dist/server/index.js';
-const sql=new DatabaseSync(':memory:');for(const {tag} of JSON.parse(readFileSync('drizzle/meta/_journal.json','utf8')).entries)sql.exec(readFileSync('drizzle/'+tag+'.sql','utf8'));
-sql.prepare("INSERT INTO players(email,name,hcp,admin) VALUES(?,?,0,1)").run('owner@example.org','owner');
+const sql=new DatabaseSync(':memory:');
+for(const {tag} of JSON.parse(readFileSync('drizzle/meta/_journal.json','utf8')).entries){
+ sql.exec(readFileSync('drizzle/'+tag+'.sql','utf8'));
+ if(tag==='0000_club')sql.prepare("INSERT INTO players(email,name,hcp,admin) VALUES(?,?,0,1)").run('owner@example.org','owner');
+}
+assert.equal(sql.prepare("SELECT active FROM players WHERE email='owner@example.org'").get().active,1);
 function stmt(query,args=[]){const s=sql.prepare(query);return {bind:(...a)=>stmt(query,a),first:()=>s.get(...args),all:()=>({results:s.all(...args)}),run:()=>{const x=s.run(...args);return {meta:{changes:x.changes,last_row_id:x.lastInsertRowid}};}};}
 const DB={prepare:stmt,batch:stmts=>stmts.map(s=>s.all())};
-async function call(who,d,fail=false){
- const headers={'Content-Type':'application/json','oai-authenticated-user-id':who,'oai-authenticated-user-email':who+'@example.org'};
+async function call(who,d,fail=false,email=who+'@example.org'){
+ const headers={'Content-Type':'application/json','oai-authenticated-user-id':who,'oai-authenticated-user-email':email};
  const res=await worker.fetch(new Request('https://club.test/'+(d?'action':'state'),{headers,method:d?'POST':'GET',body:d?JSON.stringify(d):undefined}),{DB});const out=await res.json();assert.equal(res.ok,!fail,JSON.stringify(out));return out;
 }
 const owner=(await call('owner')).me;
@@ -16,6 +20,7 @@ assert.deepEqual(await call('unknown'),{registration:'unregistered',email:'unkno
 for(const name of ['Sam','Jo'])await call('owner',{action:'player',name,email:name.toLowerCase()+'@example.org',hcp:19});
 const sam=(await call('sam')).me,jo=(await call('jo')).me;
 const holes=Array.from({length:18},(_,i)=>({metres:200,par:i===0?3:4,si:i+1}));
+[holes[9].si,holes[10].si]=[holes[10].si,holes[9].si];
 const {id:course}=await call('owner',{action:'course',name:'Test course',holes});
 const {id:season}=await call('owner',{action:'season',name:'Summer',minimum:2,holes:9});
 const {id}=await call('sam',{action:'round',course,season,start:10,players:[owner,sam,jo].map(id=>({id,hcp:19}))});
@@ -25,7 +30,7 @@ await act('sam',sam,'score',1,{hole:2,score:{raw:4,flags:['A']}},true);
 await act('sam',sam,'score',1,{hole:10,score:{raw:'P',flags:[]}});
 await act('sam',sam,'finish',2);
 let st=await call('owner');assert.equal(st.rounds[0].closed,false);
-const context={document:{addEventListener(){},getElementById(){return {}; }},window:{addEventListener(){}},setInterval(){},structuredClone,st};
+const context={document:{querySelectorAll(){return [];},addEventListener(){},getElementById(){return {}; }},window:{addEventListener(){}},setInterval(){},structuredClone,st};
 vm.createContext(context);const ui=readFileSync('app.js','utf8').split('window.addEventListener(\'offline\'')[0];
 vm.runInContext(ui+'\nstate=st;',context);
 assert.equal(vm.runInContext('totals(state.rounds[0],state.rounds[0].cards['+sam+']).played',context),2);
@@ -93,7 +98,7 @@ await call('owner',scoreJo,true);
 await call('sam',{...scoreJo,player:owner,version:0},true);
 context.st=await call('sam');
 vm.runInContext('state=st;openRound('+sharedRound+',state.me,"Score")',context);
-assert.match(vm.runInContext('scoreView()',context),/Scoring for.*selected>Sammy/);
+assert.match(vm.runInContext('scoreView()',context),/class="player-picker".*<select aria-label="Scoring for".*selected>Sammy/);
 await vm.runInContext('editScore("par")',context);
 vm.runInContext('selectScoringPlayer('+jo+')',context);
 assert.equal(vm.runInContext('hole',context),10);
@@ -106,7 +111,42 @@ assert.equal(vm.runInContext('card().scores[hole].raw',context),4);
 vm.runInContext('selectScoringPlayer('+jo+')',context);
 assert.equal(vm.runInContext('card().scores[hole].raw',context),5);
 assert.equal(vm.runInContext('card().hcp',context),19);
-await call('jo',{action:'finish',id:sharedRound,player:jo,version:1});
+const closeStrokeIndex={};
+let strokeDialog;
+context.document.createElement=tag=>{
+ assert.equal(tag,'dialog');
+ return {
+  setAttribute(name,value){assert.equal(name,'aria-labelledby');assert.equal(value,'stroke-index-title');},
+  querySelector(selector){assert.equal(selector,'button');return closeStrokeIndex;},
+  showModal(){this.open=true;},
+  close(){this.open=false;this.onclose();},
+  remove(){strokeDialog=null;}
+ };
+};
+context.document.body={append(dialog){strokeDialog=dialog;}};
+for(const [expectedHole,par,strokeIndex] of [[10,4,11],[1,3,1]]){
+ const score=vm.runInContext('scoreView()',context);
+ assert.match(score,/Shots<button[^>]+aria-label="Hole stroke index"/);
+ assert.match(score,new RegExp('>Par <strong>'+par+'</strong></button>'));
+ assert.doesNotMatch(score,/Shots received|Stroke index \d/);
+ vm.runInContext('showStrokeIndex()',context);
+ assert.equal(strokeDialog.open,true);
+ assert.match(strokeDialog.innerHTML,new RegExp('Hole '+expectedHole+' · Stroke index '+strokeIndex+'</h2>'));
+ assert.match(strokeDialog.innerHTML,/>Close<\/button>/);
+ closeStrokeIndex.onclick();
+ assert.equal(strokeDialog,null);
+ assert.deepEqual(vm.runInContext('({hole,pid})',context),vm.runInContext('({hole:'+expectedHole+',pid:'+jo+'})',context));
+ vm.runInContext('moveHole('+ (expectedHole===10 ? -9 : 9) +')',context);
+}
+delete context.document.createElement;
+delete context.document.body;
+await call('owner',{action:'finish',id:sharedRound,player:jo,version:1},true);
+assert.match(vm.runInContext('scoreView()',context),/Finish Jo’s card/);
+vm.runInContext('changeStatus("finish",pid)',context);
+assert.match(vm.runInContext('statusView()',context),/<h2>Jo<\/h2>/);
+await vm.runInContext('confirmStatus()',context);
+assert.equal(vm.runInContext('round().cards['+jo+'].status',context),'finished');
+assert.equal(vm.runInContext('round().cards[state.me].status',context),'playing');
 await call('sam',{action:'finish',id:sharedRound,player:sam,version:1});
 await call('jo',{...scoreJo,player:sam,version:2,reason:'Closed round'},true);
 const legacyRound=(await call('sam',{action:'round',course,season,start:10,players:[sam,jo,owner].map(id=>({id,hcp:19}))})).id;
@@ -137,23 +177,45 @@ const promotion={...editProfile,originalName:'Samuel',originalHcp:12,name:'Sam',
 await call('owner',{...promotion,hcp:55},true);
 await call('owner',promotion);
 const promoted=(await call('sam')).players.find(p=>p.id===sam);
-assert.deepEqual(promoted,{id:sam,name:'Sam',hcp:14,admin:1});
-await call('sam',{...editProfile,player:jo,originalName:'Jo',name:'Joseph'});
-assert.equal((await call('jo')).players.find(p=>p.id===jo).name,'Joseph');
+assert.deepEqual(promoted,{id:sam,name:'Sam',hcp:14,admin:1,active:1,email:'sam@example.org'});
+const editEmail={...editProfile,player:jo,name:'Joseph',originalName:'Jo',originalEmail:'jo@example.org',email:'  Joseph@Example.org  '};
+assert.match((await call('jo',editEmail,true)).error,/Only a club administrator/);
+assert.match((await call('sam',{...editEmail,email:'invalid'},true)).error,/Enter the player’s login email/);
+assert.match((await call('sam',{...editEmail,email:'OWNER@example.org'},true)).error,/already has that email/);
+await call('sam',editEmail);
+const ownerJo=(await call('owner')).players.find(p=>p.id===jo);
+assert.deepEqual(ownerJo,{id:jo,name:'Joseph',hcp:12,admin:0,active:1,email:'joseph@example.org'});
+const joState=await call('jo');
+assert.equal(joState.me,jo);
+assert.equal(joState.players.find(p=>p.id===jo).name,'Joseph');
+assert.ok(joState.players.every(p=>!('email' in p)));
+assert.deepEqual(await call('joseph',undefined,false,'joseph@example.org'),{registration:'unregistered',email:'joseph@example.org'});
+assert.match((await call('sam',{...editEmail,originalName:'Joseph',originalHcp:12,email:'stale@example.org'},true)).error,/profile has changed/);
 assert.equal((await call('sam')).rounds.find(r=>r.id===testRound).cards[sam].hcp,0);
-console.log('Passed combined profile edits, conflict detection, role assignment and round handicap preservation.');
+console.log('Passed combined profile and email edits, access checks, account linkage, conflicts and round handicap preservation.');
 context.st=await call('jo');
 const ownForm=vm.runInContext("state=st;page='Profile';profileView()",context);
 assert.match(ownForm,/value="Joseph"/);
 assert.match(ownForm,/name="hcp"/);
-assert.doesNotMatch(ownForm,/name="grantAdmin"/);
+assert.doesNotMatch(ownForm,/name="grantAdmin"|name="email"/);
 context.st=await call('sam');
 const adminForm=vm.runInContext("state=st;page='Edit player profile';profilePlayer="+jo+";profileView()",context);
 assert.match(adminForm,/value="Joseph"/);
 assert.match(adminForm,/name="grantAdmin"/);
+assert.match(adminForm,/name="email" type="email" value="joseph@example.org"/);
+assert.match(adminForm,/role="switch" name="active" checked/);
+assert.doesNotMatch(ownForm,/role="switch"/);
 const openRoundId=(await call('owner',{action:'round',course,season,start:3,players:[{id:owner,hcp:2},{id:sam,hcp:9}]})).id;
 context.st=await call('jo');
 assert.match(vm.runInContext("state=st;roundsView()",context),new RegExp('join\\('+openRoundId+'\\)'));
+context.st=await call('owner');
+const roundHome=vm.runInContext('state=st;roundsView()',context);
+const boardAction=[...roundHome.matchAll(/onclick="([^"]+)"[^>]*>Leaderboard<\/button>/g)]
+ .map(match=>match[1].replaceAll('&#39;',"'")).find(action=>action.startsWith('openRound('+openRoundId+','));
+assert.ok(boardAction);
+vm.runInContext(boardAction,context);
+assert.equal(vm.runInContext('rid',context),openRoundId);
+assert.match(vm.runInContext('boardView()',context),/Round leaderboard/);
 const lateJoin={action:'join',id:openRoundId,player:jo,version:0};
 await call('sam',lateJoin,true);
 await Promise.all([call('jo',lateJoin),call('sam',{...lateJoin,player:sam})]);
@@ -206,7 +268,7 @@ await call('jo',approve,true);
 await call('applicant',approve,true);
 await call('owner',approve);
 const activeApplicant=await call('applicant');
-assert.deepEqual(activeApplicant.players.find(p=>p.id===activeApplicant.me),{id:activeApplicant.me,name:'Alex Green',hcp:14,admin:0});
+assert.deepEqual(activeApplicant.players.find(p=>p.id===activeApplicant.me),{id:activeApplicant.me,name:'Alex Green',hcp:14,admin:0,active:1});
 assert.equal((await call('owner')).registrations.length,0);
 assert.equal(activeApplicant.registrations,undefined);
 context.fetch=async()=>Response.json(activeApplicant);
@@ -222,7 +284,91 @@ const matchRequest=(await call('owner')).registrations[0];
 await call('owner',{action:'approveRegistration',id:matchRequest.id});
 const linked=await call('match');
 assert.equal(linked.me,existingPlayer.id);
-assert.deepEqual(linked.players.find(p=>p.id===linked.me),existingPlayer);
+const {email:existingEmail,...existingDetails}=existingPlayer;
+assert.equal(existingEmail,'match@example.org');
+assert.deepEqual(linked.players.find(p=>p.id===linked.me),existingDetails);
 assert.equal(linked.rounds.find(r=>r.id===historical).cards[linked.me].hcp,20);
 assert.equal((await call('owner')).registrations.length,0);
 console.log('Passed registration choices, validation, pending access, duplicate submissions, admin review, approval and existing profile linkage.');
+
+const joStatus={action:'profile',player:jo,name:'Joseph',hcp:12,originalName:'Joseph',originalHcp:12,
+ grantAdmin:false,active:false,originalActive:true};
+await call('jo',joStatus,true);
+const oldJoCard=(await call('owner')).rounds.find(r=>r.id===sharedRound).cards[jo];
+await call('owner',joStatus);
+assert.deepEqual(await call('jo'),{registration:'inactive'});
+assert.match((await call('jo',{action:'register',name:'Jo',hcp:12},true)).error,/account is inactive/);
+assert.match((await call('jo',{...lateJoin,id:openRoundId},true)).error,/account is inactive/);
+const inactiveRoster=await call('owner');
+assert.equal(inactiveRoster.players.find(p=>p.id===jo).active,0);
+assert.deepEqual(inactiveRoster.rounds.find(r=>r.id===sharedRound).cards[jo],oldJoCard);
+context.st=inactiveRoster;
+assert.doesNotMatch(vm.runInContext('state=st;setupView()',context),/>Joseph<\/span>/);
+const chooseJo={action:'round',course,season,start:1,players:[{id:jo,hcp:12}]};
+assert.match((await call('owner',chooseJo,true)).error,/only active players/);
+assert.match((await call('owner',joStatus,true)).error,/profile has changed/);
+await call('owner',{...joStatus,active:true,originalActive:false});
+assert.equal((await call('jo')).me,jo);
+context.st=await call('owner');
+assert.match(vm.runInContext('state=st;setupView()',context),/>Joseph<\/span>/);
+assert.ok((await call('owner',chooseJo)).id);
+
+const ownerStatus={...joStatus,player:owner,name:'owner',hcp:0,originalName:'owner',originalHcp:0};
+await call('sam',ownerStatus);
+const samStatus={...joStatus,player:sam,name:'Sam',hcp:14,originalName:'Sam',originalHcp:14};
+assert.match((await call('sam',samStatus,true)).error,/at least one active club administrator/);
+await call('sam',{...ownerStatus,active:true,originalActive:false});
+
+await call('owner',{action:'player',name:'Unlinked player',email:'unlinked@example.org',hcp:8});
+const unlinked=(await call('owner')).players.find(p=>p.email==='unlinked@example.org');
+const unlinkedStatus={...joStatus,player:unlinked.id,name:unlinked.name,originalName:unlinked.name,hcp:8,originalHcp:8};
+await call('owner',unlinkedStatus);
+assert.deepEqual(await call('unlinked'),{registration:'inactive'});
+assert.equal(sql.prepare('SELECT subject FROM players WHERE id=?').get(unlinked.id).subject,null);
+await call('owner',{...unlinkedStatus,active:true,originalActive:false});
+assert.equal((await call('unlinked')).me,unlinked.id);
+console.log('Passed player activation, linked and unlinked access, round eligibility, history preservation and administrator recovery checks.');
+
+sql.exec('DELETE FROM registration_email_alerts');
+sql.prepare('INSERT INTO players(email,name,hcp,admin,active) VALUES(?,?,0,1,0)')
+ .run('email-inactive@example.org','Inactive email admin');
+const mcp=async(method,who,params)=>{
+ const headers={'Content-Type':'application/json'};
+ if(who){
+  headers['oai-authenticated-user-id']=who;
+  headers['oai-authenticated-user-email']=who+'@example.org';
+ }
+ const res=await worker.fetch(new Request('https://club.test/mcp',{
+  method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})
+ }),{DB});
+ assert.equal(res.status,200);
+ return (await res.json()).result;
+};
+const mcpTool=(who,name,args)=>mcp('tools/call',who,{name,arguments:args});
+assert.equal((await mcp('tools/list')).tools.length,3);
+assert.ok((await mcpTool(null,'claim_registration_email_alerts')).isError);
+assert.ok((await mcpTool('jo','claim_registration_email_alerts')).isError);
+assert.ok((await mcpTool('email-inactive','registration_email_status')).isError);
+assert.deepEqual((await mcpTool('owner','registration_email_status')).structuredContent,{pending:0});
+await Promise.all([call('notice-applicant',application),call('notice-applicant',application)]);
+const [{structuredContent:batch},{structuredContent:otherBatch}]=await Promise.all([
+ mcpTool('owner','claim_registration_email_alerts'),mcpTool('sam','claim_registration_email_alerts')
+]);
+assert.deepEqual(batch.alerts.map(a=>a.to),['owner@example.org','sam@example.org']);
+assert.equal(otherBatch.alerts.length,0);
+assert.ok(batch.alerts.every(a=>a.body.includes('Pending registrations')&&!a.body.includes('notice-applicant')));
+const [{registrationId,adminId}]=batch.alerts;
+const mark=(claim,id=adminId)=>mcpTool('owner','record_registration_email_sent',{claim,registrationId,adminId:id});
+assert.ok((await mark(otherBatch.claim)).isError);
+assert.deepEqual((await mark(batch.claim)).structuredContent,{sent:true});
+assert.deepEqual((await mark(batch.claim)).structuredContent,{sent:true});
+assert.deepEqual((await mcpTool('owner','registration_email_status')).structuredContent,{pending:1});
+const registration=(await call('owner')).registrations.find(r=>r.email==='notice-applicant@example.org');
+await call('owner',{action:'approveRegistration',id:registration.id});
+sql.exec('UPDATE registration_email_alerts SET claim_until=0');
+const retry=(await mcpTool('owner','claim_registration_email_alerts')).structuredContent;
+assert.deepEqual(retry.alerts,batch.alerts.slice(1));
+assert.notEqual(retry.claim,batch.claim);
+assert.deepEqual((await mark(retry.claim,retry.alerts[0].adminId)).structuredContent,{sent:true});
+assert.deepEqual((await mcpTool('owner','registration_email_status')).structuredContent,{pending:0});
+console.log('Passed email queue, administrator-only access, duplicate submissions, exclusive claims and delivery tracking.');

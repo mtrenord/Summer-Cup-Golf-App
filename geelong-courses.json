@@ -142,5 +142,28 @@
       {"par":3,"metres":94,"si":17},
       {"par":4,"metres":311,"si":11}
     ]
+  },
+  {
+    "name": "Barwon Valley Golf Club — Blue",
+    "holes": [
+      {"par":4,"metres":null,"si":1,"latitude":-38.1716208,"longitude":144.3552959},
+      {"par":4,"metres":null,"si":3,"latitude":-38.1707618,"longitude":144.3581699},
+      {"par":3,"metres":null,"si":8,"latitude":-38.1715391,"longitude":144.3596498},
+      {"par":4,"metres":null,"si":18,"latitude":-38.1734559,"longitude":144.3595425},
+      {"par":3,"metres":null,"si":13,"latitude":-38.1747424,"longitude":144.3600817},
+      {"par":4,"metres":null,"si":6,"latitude":-38.1779167,"longitude":144.3608679},
+      {"par":5,"metres":null,"si":10,"latitude":-38.1740645,"longitude":144.3583503},
+      {"par":4,"metres":null,"si":14,"latitude":-38.1712466,"longitude":144.3586752},
+      {"par":4,"metres":null,"si":2,"latitude":-38.1742303,"longitude":144.3561834},
+      {"par":3,"metres":null,"si":12,"latitude":-38.1745998,"longitude":144.3576875},
+      {"par":5,"metres":null,"si":16,"latitude":-38.1782088,"longitude":144.3595519},
+      {"par":4,"metres":null,"si":11,"latitude":-38.1789264,"longitude":144.3616524},
+      {"par":3,"metres":null,"si":9,"latitude":-38.1795308,"longitude":144.3607428},
+      {"par":4,"metres":null,"si":15,"latitude":-38.1806714,"longitude":144.358294},
+      {"par":4,"metres":null,"si":7,"latitude":-38.1782773,"longitude":144.3567085},
+      {"par":4,"metres":null,"si":5,"latitude":-38.1797105,"longitude":144.3598523},
+      {"par":3,"metres":null,"si":4,"latitude":-38.1787427,"longitude":144.3584935},
+      {"par":5,"metres":null,"si":17,"latitude":-38.1751973,"longitude":144.3569297}
+    ]
   }
 ]
