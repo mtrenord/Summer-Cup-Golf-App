@@ -1,31 +1,53 @@
+// Browser entry point. Renders the club workflow from server snapshots and sends commands to the Worker.
 'use strict';
+// Find a permanent shell element or an element in the currently rendered view by ID.
 const $ = id => document.getElementById(id);
+// Escape data inserted into HTML text, quoted attribute values, or generated button actions.
 const esc = x => String(x ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Confirmation and edit snapshots survive view redraws. cardFromScoring controls the return link and focus.
 let statusReview, editing, profilePlayer, cardFromScoring=false;
+// state holds the last server response. rid, pid, hole and sid select a round, card, hole and season.
+// The pending, online and serial flags coordinate saves, connectivity and response order.
 let state, page='Rounds', rid, pid, hole=1, sid, selectedHistory, pending=false, online=true, serial=0;
+// Resolve roster IDs as numbers or string keys from round cards. Use an empty label for missing entries.
 const nameOf = id => state.players.find(p=>p.id==id)?.name || '';
+// Read the selected round from the latest server snapshot using rid.
 const round = () => state.rounds.find(r=>r.id===rid);
+// Read pid’s card in the selected round. Scoring and scorecard views require a valid selection.
 const card = () => round().cards[pid];
+// Format a stored epoch timestamp in the Australian date format using the browser’s timezone.
 const today = r => new Date(r.stamp*1000).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
+// Build a native button from a trusted inline action, with an escaped label and optional disabled state.
 const button = (text,action,cls='',disabled=false) => '<button type="button" class="'+cls+'" onclick="'+esc(action)+'" '+(disabled?'disabled':'')+'>'+esc(text)+'</button>';
+// Wrap prepared HTML in a titled panel and escape the heading.
 const section = (heading,content) => '<section><h2>'+esc(heading)+'</h2>'+content+'</section>';
+// Build options from records with id and name fields. Match string and numeric IDs for forms.
 const options = (list,chosen) => list.map(x=>'<option value="'+x.id+'" '+(x.id==chosen?'selected':'')+'>'+esc(x.name)+'</option>').join('');
+// Update the persistent screen-reader status region and show its dismiss button only while a message is present.
 function note(msg){
  $('alert-message').textContent=msg;
  $('alert-dismiss').hidden=!msg;
 }
+// Clear the banner. Move focus from its disappearing button to the main region without scrolling.
 function dismissMessage(){
  if(document.activeElement===$('alert-dismiss'))$('app').focus({preventScroll:true});
  note('');
 }
+// Read the current player’s administrator flag for presentation. The Worker also enforces permissions.
 const admin = () => state.players.find(x=>x.id===state.me).admin;
+// Determine whether the viewer has round-management controls as the creator or a club administrator.
 const manager = r => admin() || r.creator===state.me;
+// Render a required labelled field. The caller supplies the field name, type and trusted extra attributes.
 function input(text,key,type='text',value='',extra='') {
  return '<label>'+esc(text)+'<input name="'+key+'" type="'+type+'" value="'+esc(value)+'" '+extra+' required></label>';
 }
+// Render a form with a stable ID for the central submit handler and its primary submit button.
 function form(id,body,submit) {return '<form id="'+id+'">'+body+'<button class="primary">'+esc(submit)+'</button></form>';}
+// Wrap prepared rows in a horizontally scrollable table with escaped column headings.
 function table(head,rows){return '<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';}
+// Wrap prepared cell HTML in a table row. Callers escape data-bearing values before passing them here.
 function row(cells,cls=''){return '<tr class="'+cls+'">'+cells.map(v=>'<td>'+v+'</td>').join('')+'</tr>';}
+// Use GET for state and JSON POST for commands. A 401 clears the cached player state and shows sign-in.
 async function api(path,body){
  const res=await fetch(path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await res.json();
@@ -33,11 +55,13 @@ async function api(path,body){
  if(!res.ok)throw Error(data.error||'Request failed.');
  return data;
 }
+// Replace member navigation and content with the Sites sign-in link when identity is missing.
 function loginView(){
  $('menu').hidden=true; $('menu').open=false;
  $('who').textContent='';$('nav').innerHTML='';
  $('app').innerHTML='<h1>Club sign in</h1>'+section('Player access','<p>Sign in to access your player profile or request club registration.</p><a href="/signin-with-chatgpt?return_to=%2F" target="_top">Sign in with ChatGPT</a>');
 }
+// Render the inactive, pending, dismissed, or new-registration screen for a non-member state response.
 function registrationView(){
  $('menu').hidden=true;$('menu').open=false;$('nav').innerHTML='';$('who').textContent='';
  if(state.registration==='inactive')return '<h1>Player account inactive</h1>'+section('Player access',
@@ -53,13 +77,17 @@ function registrationView(){
  return '<h1>Would you like to register for the Summer Cup?</h1>'+section('Player access',`<p>You’re signed in as ${email}, but you’re not registered as a Summer Cup player. Would you like to enter your details and request access? A club administrator will review your request.</p>`+
   '<div class="row">'+registerButton+button('Not now',"go('Registration dismissed')")+'</div>');
 }
+// List pending requests for club administrators and route approvals through the normal save flow.
 function registrationsView(){
  if(!admin())return roundsView();
  const items=state.registrations.map(r=>section(r.name,`<p>${esc(r.email)}</p><p>Social handicap ${r.hcp} · Submitted ${today({stamp:r.submitted})}</p>`+
   button('Approve',"send({action:'approveRegistration',id:"+r.id+"},()=>note('Registration approved.'))",'primary'))).join('');
  return '<h1>Pending registrations</h1>'+(items||section('Requests','<p>No registrations awaiting approval.</p>'))+button('Back to administration',"go('Admin')");
 }
+// Fetch the canonical state, reject superseded responses, and redraw live views when their data changes.
+// Keep form screens stable during passive polling. A forced refresh reconciles changes after a save.
 async function refresh(force=false){
+ // Compare generation numbers after awaiting the request so a slow response cannot overwrite a newer one.
  const req=++serial, next=await api('/state');
  if(req!==serial)return;
  const changed=JSON.stringify(next)!==JSON.stringify(state), recovered=!online;
@@ -69,6 +97,7 @@ async function refresh(force=false){
  if(recovered)note('Connected. Latest saved scores loaded.');
  if(force||recovered||changed && (next.registration||['Pending registrations','Rounds','Score','Card','Round board','Season','History'].includes(page))) draw();
 }
+// Run one mutation at a time and supersede any earlier read. Fetch authoritative data after success or failure.
 async function send(d,done){
  if(pending){note('Saving the previous change. Please try again in a moment.');return;}
  pending=true; ++serial;
@@ -76,46 +105,60 @@ async function send(d,done){
  catch(e){note(e.message);try{await refresh(true);}catch{offline();}}
  finally{pending=false;}
 }
+// Pause scoring when the connection fails. Show the warning once per outage so dismissal persists.
 function offline(){
  if(!online)return;
  online=false;
  note('Connection unavailable. Scoring is paused until saved scores can be checked.');
  if(state && ['Score','Confirm status'].includes(page))draw();
 }
+// Close the native menu disclosure and return focus to its summary when it was open.
 function closeMenu(){
  const menu=$('menu');
  if(menu.open){menu.open=false;menu.querySelector('summary').focus();}
 }
+// Dismiss the navigation menu via Escape or a click outside it.
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu();});
 document.addEventListener('click',event=>{
  const menu=$('menu');
  if(menu.open&&!menu.contains(event.target))menu.open=false;
 });
+// Switch between in-app views without a page reload. Record when the selected scorecard came from scoring.
 function go(next){
  closeMenu();
  cardFromScoring=page==='Score'&&next==='Card';
  page=next;draw();window.scrollTo(0,0);
  if(cardFromScoring)$('scorecard-heading').focus();
 }
+// Select a round and player, reset the hole to that round’s start, and open the requested view.
 function openRound(id,player,view){rid=id;pid=player;hole=round().start;go(view);}
+// Move around the 18-hole sequence with wraparound at holes 1 and 18.
 function moveHole(amount){hole=(hole-1+amount+18)%18+1;draw();}
+// Allocate full handicap cycles across 18 holes, then distribute positive extras to low indexes.
+// Apply negative handicap extras to the highest indexes, returning a signed adjustment.
 function shots(hcp,si){return hcp>=0?Math.floor(hcp/18)+(si<=hcp%18?1:0):-(Math.floor(-hcp/18)+(si>18-(-hcp%18)?1:0));}
+// Derive adjusted strokes and Stableford points from the round snapshot and card.
+// Distinguish an absent score from a pickup, which is a scored hole worth zero points.
 function result(r,c,n){
  const s=c.scores[n], h=r.course.holes[n-1];if(!s)return null;
  if(s.raw==='P')return {raw:'P',adj:'P',points:0};
  const adj=Math.max(1,s.raw-s.flags.length);
  return {raw:s.raw,adj,points:Math.max(0,2+h.par+shots(c.hcp,h.si)-adj)};
 }
+// Give zero points an accessible icon and use a dash for an unscored hole.
 function holePointsDisplay(value){
  if(value?.points===0)return '<span role="img" aria-label="0 Stableford points">💩</span>';
  return value?.points??'—';
 }
+// Sum an inclusive hole range. Count pickups as played and keep partial numeric stroke totals.
 function totals(r,c,lo=1,hi=18){
  const t={raw:0,adj:0,points:0,played:0,pick:false};
  for(let n=lo;n<=hi;n++){const v=result(r,c,n);if(!v)continue;t.played++;t.points+=v.points;if(v.raw==='P')t.pick=true;else{t.raw+=v.raw;t.adj+=v.adj;}}
  return t;
 }
+// Format a stroke total and mark the sum as partial if any hole was picked up.
 const strokes=(t,key)=>t[key]+(t.pick?' (partial)':'');
+// Render the active view from the current state snapshot. Preserve History disclosure and scroll state across redraws.
 function draw(){
  if(!state)return loginView();
  if(state.registration){$('app').innerHTML=registrationView();return;}
@@ -136,7 +179,9 @@ function draw(){
   if(list){list.scrollTop=saved.top;list.scrollLeft=saved.left;}
  }
 }
+// Build the player Help topics and append club-management topics for administrators.
 function helpView(){
+ // Turn a Help topic into a native expandable disclosure.
  const topic=(title,body)=>`<details><summary>${title}</summary>${body}</details>`;
  const playerHelp=[
   topic('Sign in and update your profile', `<p>Sign in with your ChatGPT account. If prompted, select <b>Register now</b>, enter your display name and social playing handicap, and submit your request. <b>Not now</b> lets you return later. Once a club administrator approves your request, reopen the app to see Rounds.</p>
@@ -176,6 +221,7 @@ function helpView(){
   topic('Manage round participation', `<p>On the round leaderboard, expand <b>Manage participation</b>. Admins and the round creator can mark an active player with no scores as a <b>No-show</b> or withdraw an active player. Review the player’s name before confirming. The leaderboard becomes final when every card is finished, withdrawn or marked as a no-show.</p>`):'';
  return '<h1>Help</h1>'+playerHelp.join('')+adminHelp;
 }
+// Show open rounds with the appropriate join, resume, or review action and the default season summary.
 function roundsView(){
  const active=state.rounds.filter(r=>!r.closed);
  const setup=admin()&&(!state.courses.length||!state.seasons.length)?section('Set up your competition','<p>Add your course and season, then register your players to start the first round.</p>'+button('Open club administration',"go('Admin')",'primary')):'';
@@ -187,6 +233,7 @@ function roundsView(){
  return '<section><h3>'+esc(r.course.name)+'</h3><p>'+today(r)+' · Started by '+esc(nameOf(r.creator))+' · Start on '+r.start+'</p><div class="row">'+a+'</div></section>';
  }).join('')||'<p>No active rounds.</p>')+homeSeasonBoard();
 }
+// Show eligible active players and preselect the viewer. Store one editable round handicap per selected player.
 function playerPicker(){
  const rows=state.players.filter(p=>p.active!==0).map(p=>{
   const selected=p.id===state.me;
@@ -197,6 +244,7 @@ function playerPicker(){
  <label>Find a player<input type="search" name="playerSearch" oninput="updatePicker(this.form)" placeholder="Search by name"></label>
  <p class="invite-count" aria-live="polite">1 selected</p>${rows}<p class="no-players" hidden>No matching players.</p></fieldset>`;
 }
+// Filter the starting roster in place while keeping selected rows visible and unselected handicap inputs disabled.
 function updatePicker(f){
  const query=f.elements.playerSearch.value.trim().toLowerCase();
  let selected=0,matches=0;
@@ -207,6 +255,7 @@ function updatePicker(f){
   if(checked)selected++;
   if(match)matches++;
   row.hidden=!checked&&!match;
+  // Disabled fields are omitted from FormData, so only selected players contribute handicap inputs.
   const hcp=row.querySelector('.invite-hcp');
   hcp.hidden=!checked;
   hcp.querySelector('input').disabled=!checked;
@@ -214,26 +263,36 @@ function updatePicker(f){
  f.querySelector('.invite-count').textContent=selected+' selected';
  f.querySelector('.no-players').hidden=matches>0;
 }
+// Render the new-round form with available course and season defaults and the starting roster controls.
 function setupView(){
  if(!state.courses.length||!state.seasons.length)return '<h1>Create round</h1>'+section('Course and season required','Ask an administrator to add a course and season before starting.');
  return '<h1>Create round</h1>'+section('Round details',form('newRound','<label>Course<select name="course" required>'+(!state.defaultCourse?'<option value="">Choose a course</option>':'')+options(state.courses,state.defaultCourse)+'</select></label><label>Season<select name="season">'+options(state.seasons,state.seasons.find(s=>s.default)?.id)+'</select></label>'+input('Starting hole','start','number',1,'min="1" max="18"')+playerPicker(),'Start round'));
 }
+// Request a card for the current player and open scoring at the round’s configured start after saving.
 function join(id){rid=id;pid=state.me;const r=round();send({action:'join',id,player:pid,version:card()?.version??0},()=>{page='Score';hole=r.start;});}
+// Map the stored novelty codes to the names shared by scoring and scorecards.
 const nNames={A:'Asterisk',D:'Par 3 Driver',L:'Lefty/Righty'};
+// Treat playing and finished members as round participants. A finished player may mark other active cards.
 const participates = r => ['playing','finished'].includes(r.cards[state.me]?.status);
+// Match the Worker’s scoring rules for active cards and manager corrections to finished cards.
 const canScore = (r,c) => c.status==='finished'?manager(r):!r.closed&&participates(r)&&c.status==='playing';
+// Change the active card while leaving the current round and hole selected.
 function selectScoringPlayer(player){pid=player;draw();}
+// Prefer the current course’s valid green coordinates, falling back to the snapshot if the course is absent.
 function selectedGreen(){
  const course=state.courses.find(c=>c.id===round().course.id) || round().course;
  const green=course.holes[hole-1];
  return green && Number.isFinite(green.latitude) && Math.abs(green.latitude)<=90 && Number.isFinite(green.longitude) && Math.abs(green.longitude)<=180 ? green : null;
 }
+// Compute the great-circle distance between two coordinates in decimal degrees, rounded to metres.
 function greenDistance(from,to){
  const rad=Math.PI/180;
  const a=Math.sin((to.latitude-from.latitude)*rad/2)**2+
   Math.cos(from.latitude*rad)*Math.cos(to.latitude*rad)*Math.sin((to.longitude-from.longitude)*rad/2)**2;
  return Math.round(12742000*Math.asin(Math.sqrt(Math.min(1,a))));
 }
+// Track device location while the native modal is open, updating its live region with distance or error text.
+// Releasing the watch on close stops updates for both the close button and Escape.
 function showGreenDistance(){
  const green=selectedGreen();
  if(!green)return;
@@ -267,6 +326,7 @@ function showGreenDistance(){
   },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
  }catch{status.textContent='Location is unavailable in this browser.';}
 }
+// Show the current hole’s stored stroke index in a modal with an accessible heading.
 function showStrokeIndex(){
  const {si}=round().course.holes[hole-1];
  const dialog=document.createElement('dialog');
@@ -279,8 +339,11 @@ function showStrokeIndex(){
  document.body.append(dialog);
  dialog.showModal();
 }
+// Render the current hole, selected player, calculated metrics and scoring controls.
+// Used novelty buttons keep their labels and geometry, with a decorative lock and an accessible description.
 function scoreView(){
  const r=round(),c=card(),h=r.course.holes[hole-1],v=result(r,c,hole),s=c.scores[hole],editable=canScore(r,c),locked=!online||!editable;
+ // Asterisk availability is split into holes 1–9 and 10–18. Driver and Lefty/Righty are scoped to the whole card.
  const novelty=Object.keys(nNames).map(f=>{
  const used=Object.entries(c.scores).some(([n,entry])=>+n!==hole && entry.flags.includes(f) && (f!=='A'||(+n<=9)===(hole<=9)));
  const active=s?.flags.includes(f)??false;
@@ -289,6 +352,7 @@ function scoreView(){
  return `<button type="button" aria-pressed="${active}" onclick="editScore('flag','${f}')" ${disabled?'disabled':''} ${used?'aria-describedby="'+description+'"':''}>${esc(nNames[f])}${used?'<span class="novelty-lock" aria-hidden="true"></span>':''}</button>`;
  }).join('');
  const totalPoints=totals(r,c).points;
+ // Give each stroke stepper button an accessible action name.
  const step=(label,mode,symbol)=>`<button type="button" aria-label="${label}" onclick="editScore('${mode}')" ${locked?'disabled':''}>${symbol}</button>`;
  return `<div class="score-page">
    <div class="hole-head">
@@ -310,10 +374,13 @@ function scoreView(){
    <div class="round-links">${button('Live leaderboard',"go('Round board')")}${editable&&c.status==='playing'?button(pid===state.me?'Finish my card':'Finish '+nameOf(pid)+'’s card',"changeStatus('finish',"+pid+")",'',locked):''}</div>
  </div>`;
 }
+// Convert a scoring control into a replacement score, pickup, novelty toggle or deletion.
+// Send the card version and require a reason when correcting a finished card.
 function editScore(mode,flag){
  if(!online||pending)return;
  const r=round(),c=card();
  if(!canScore(r,c))return;
+ // Use par as the starting stroke count on a blank hole. Copy flags before editing the proposed score.
  const old=c.scores[hole],par=r.course.holes[hole-1].par;
  let s=old?{raw:old.raw,flags:[...old.flags]}:{raw:par,flags:[]};
  if(mode==='clear')s=null;
@@ -324,12 +391,14 @@ function editScore(mode,flag){
  let reason='';if(c.status==='finished'){reason=prompt('Reason for correcting this finished card (1–120 characters)');if(!reason?.trim())return;}
  return send({action:'score',id:rid,player:pid,version:c.version,hole,score:s,reason});
 }
+// Open confirmation for a finish, withdrawal or no-show, remembering the player and reviewed version.
 function changeStatus(action,player){
  const r=round(),c=r.cards[player],t=totals(r,c);
  if(action==='finish'&&!t.played){note('Score at least one hole or use Withdraw on the round leaderboard.');return;}
  statusReview={action,player,id:rid,version:c.version,from:page};
  go('Confirm status');
 }
+// Show the intended transition, relevant card totals and the cancel and confirmation controls.
 function statusView(){
  const {action,player,from}=statusReview;
  const c=round().cards[player],t=totals(round(),c);
@@ -339,11 +408,13 @@ function statusView(){
  action==='withdraw'?'This card will be marked withdrawn and excluded from the season standings.':'This player will be recorded as a no-show.';
  return '<h1>'+verb+'</h1>'+section(nameOf(player),'<p>'+esc(summary)+'</p><div class="row">'+button('Cancel','go('+JSON.stringify(from)+')')+button(verb,'confirmStatus()','primary',!online)+'</div>');
 }
+// Reject a card that changed since confirmation opened. Save the status change and return to the leaderboard.
 async function confirmStatus(){
  const {action,player,id,version}=statusReview;
  if(round().cards[player].version!==version){go('Round board');note('This card has changed. Review it before trying again.');return;}
  await send({action,player,id,version},()=>{page='Round board';note({finish:'Card finished. Season standings updated.',withdraw:'Player withdrawn.',absent:'Player marked as a no-show.'}[action]);});
 }
+// Render the selected card’s hole rows, half-round subtotals and total. Editable holes link back to scoring.
 function cardView(){
  const r=round(),c=card(),canEdit=canScore(r,c);
  let rows='';
@@ -352,10 +423,12 @@ function cardView(){
  rows+=row([canEdit?button('Hole '+n,'hole='+n+";go('Score')",'link'):n,r.course.holes[n-1].par,v?.raw??'—',v?.adj??'—',holePointsDisplay(v),esc(flags)]);
  if(n===9||n===18){const t=totals(r,c,n-8,n);rows+=row([n===9?'Front nine':'Back nine','',strokes(t,'raw'),strokes(t,'adj'),t.points,''],'total');}
  }
+ // Add the final totals after the individual holes and both nine-hole subtotals.
  const t=totals(r,c);rows+=row(['Total','',strokes(t,'raw'),strokes(t,'adj'),t.points,''],'total');
  const back=cardFromScoring?'<p>'+button('Back to scoring',"go('Score')")+'</p>':'';
  return '<h1 id="scorecard-heading" tabindex="-1">Scorecard</h1>'+back+'<p>'+esc(nameOf(pid))+' · '+esc(r.course.name)+' · Handicap '+c.hcp+'</p>'+section(today(r),table(['Hole','Par','Actual','Adjusted','Points','Novelty'],rows))+'<div class="row">'+button('Round leaderboard',"go('Round board')")+(canEdit&&!cardFromScoring?button(c.status==='finished'?'Correct a hole':'Resume scoring',"go('Score')"):'')+'</div>';
 }
+// Rank cards by round points. Show participation actions appropriate to the viewer, card status and round closure.
 function boardView(){
  const r=round(),entries=Object.entries(r.cards).map(([id,c])=>({id:+id,c,t:totals(r,c)})).sort((a,b)=>b.t.points-a.t.points);
  const rows=entries.map(({id,c,t})=>row([button(nameOf(id),'pid='+id+";go('Card')",'link'),esc(c.status),t.played,strokes(t,'raw'),strokes(t,'adj'),t.points])).join('');
@@ -369,17 +442,21 @@ function boardView(){
  if(!r.closed&&(!own||own.status==='invited'))resume=button('Join round','join('+rid+')','primary');
  return '<h1>Round leaderboard</h1><p>'+esc(r.course.name)+' · '+today(r)+' · '+(r.closed?'Final':'Live')+'</p>'+section('Standings',table(['Player','Status','Holes','Actual','Adjusted','Points'],rows))+resume+(actions?'<details><summary>Manage participation</summary><div class="row">'+actions+'</div></details>':'');
 }
+// Select a season by ID, default or fallback and display its qualification thresholds and full table.
 function seasonView(){
  if(!state.seasons.length)return '<h1>Season standings</h1><p>No seasons yet.</p>';
  const s=state.seasons.find(x=>x.id==sid)||state.seasons.find(x=>x.default)||state.seasons[0];sid=s.id;
  return '<h1>Season standings</h1><label>Season<select onchange="sid=+this.value;draw()">'+options(state.seasons,sid)+'</select></label>'+section(s.name,'<p>Title eligibility: '+s.minimum+' qualifying rounds of at least '+s.holes+' scored holes each.</p>'+seasonTable(s)) ;
 }
+// Provide the compact points-per-hole summary for the default season on the Rounds screen.
 function homeSeasonBoard(){
  const season=state.seasons.find(s=>s.default);
  if(!season)return section('Season leaderboard','<p>No default season set.</p>');
  return section('Season leaderboard','<h3>'+esc(season.name)+'</h3>'+seasonTable(season,true)+
   button('View full standings','sid='+season.id+";go('Season')"));
 }
+// Aggregate finished cards for the selected season. Qualifying rounds count towards eligibility separately.
+// Rank by the exact points-to-holes ratio, then format the display to two decimal places.
 function seasonTable(s,compact=false){
  const participants={};
  for(const r of state.rounds.filter(x=>x.season===s.id))for(const [id,c] of Object.entries(r.cards)){
@@ -387,6 +464,7 @@ function seasonTable(s,compact=false){
  const p=participants[id]??={id,points:0,holes:0,finished:0,qual:0};
  if(c.status==='finished'){const t=totals(r,c);p.points+=t.points;p.holes+=t.played;p.finished++;if(t.played>=s.holes)p.qual++;}
  }
+ // Sort by cross multiplication to compare ratios without rounding. Players with scored holes appear first.
  const list=Object.values(participants).sort((a,b)=>Number(b.holes>0)-Number(a.holes>0)||b.points*a.holes-a.points*b.holes);
  let rank=0,previous=null;
  const rows=list.map((p,i)=>{if(!previous||p.points*previous.holes!==previous.points*p.holes)rank=i+1;previous=p;
@@ -399,7 +477,9 @@ function seasonTable(s,compact=false){
  const columns=compact?['Rank','Player','Pts/hole']:['Rank','Player','Rounds','Qualifying','Holes','Pts/hole','Eligibility'];
  return table(columns,rows);
 }
+// Remember disclosure and scroll positions only while the History screen is active.
 const historyPanels = new Map();
+// Measure the sixth row to cap tall lists while retaining scrolling. Recalculate after expansion or resize.
 function sizeHistoryLists(){
  for(const panel of document.querySelectorAll('.history-panel[open]')){
   const list=panel.querySelector('.history-list');
@@ -409,16 +489,20 @@ function sizeHistoryLists(){
   list.style.maxHeight=Math.ceil(height+list.offsetHeight-list.clientHeight)+'px';
  }
 }
+// Keep the open History lists sized to the available layout.
 window.addEventListener('resize',sizeHistoryLists);
+// Render a keyboard-scrollable region inside a disclosure, restoring the open state when available.
 function historyPanel(id, heading, content){
  const expanded = historyPanels.get(id)?.open ?? true;
  return `<details class="history-panel" ontoggle="if(this.open)sizeHistoryLists()" id="${id}" ${expanded?'open':''}><summary>${heading}</summary><div class="history-list" role="region" aria-label="${heading}" tabindex="0">${content}</div></details>`;
 }
+// List the viewer’s finished cards and leaderboards for all closed rounds.
 function historyView(){
  const mine=state.rounds.filter(r=>r.cards[state.me]?.status==='finished');
  const rows=mine.map(r=>{const t=totals(r,r.cards[state.me]);return row([button(r.course.name,'openRound('+r.id+','+state.me+",'Card')",'link'),today(r),t.played,strokes(t,'raw'),strokes(t,'adj'),t.points]);}).join('');
  return '<h1>History</h1>'+historyPanel('finished-cards','My finished rounds',rows?table(['Course','Date','Holes','Actual','Adjusted','Points'],rows):'No finished cards yet.')+historyPanel('final-boards','Final round leaderboards',state.rounds.filter(r=>r.closed).map(r=>'<p>'+button(r.course.name+' · '+today(r),'openRound('+r.id+','+state.me+",'Round board')",'link')+'</p>').join('')||'No closed rounds yet.');
 }
+// Render self-service fields or the administrator’s editor. Original values support conditional updates on save.
 function profileView(){
  const managing=page==='Edit player profile' && admin();
  const p=state.players.find(player=>player.id===(managing?profilePlayer:state.me));
@@ -437,9 +521,11 @@ function profileView(){
  return '<h1>'+(managing?'Edit player profile':'My profile')+'</h1>'+section(p.name,form('profile',fields,'Save profile'))+
    (managing?button('Back to administration',"go('Admin')"):button('Sign out','logout()'));
 }
+// Store the currently configured default course with the form so the server can detect a concurrent change.
 function defaultSnapshot(){
  return '<input type="hidden" name="previousDefault" value="'+(state.defaultCourse??'')+'">';
 }
+// Ask before replacing or clearing an existing default. Resolve false on cancel or Escape.
 async function confirmCourseChange(previous,name){
  if(!previous)return true;
  const current=state.courses.find(c=>c.id===previous)?.name||'the current course';
@@ -454,6 +540,7 @@ async function confirmCourseChange(previous,name){
  dialog.showModal();
  return answer;
 }
+// Render either season eligibility fields or all 18 course rows, including optional distance and coordinate fields.
 function recordFields(kind,record={}){
  if(kind==='season')return input('Season name','name','text',record.name)+input('Qualifying rounds required','minimum','number',record.minimum??1,'min="1" max="999"')+input('Minimum holes per qualifying round','holes','number',record.holes??9,'min="1" max="18"');
  const fields=[['metres','m','Distance',1,1500],['par','p','Par',2,7],['si','s','Stroke index',1,18]];
@@ -465,17 +552,21 @@ function recordFields(kind,record={}){
  }
  return html;
 }
+// Capture the original course or season record for editing, including its optimistic revision.
 function editRecord(kind,id){
  const list=kind==='season'?state.seasons:state.courses;
  editing={kind,record:list.find(x=>x.id===id)};
  go('Edit record');
 }
+// Render the selected course or season editor and its save and cancel actions.
 function editView(){
  const {kind,record}=editing;
  const help=kind==='course'?'Changes apply to newly created rounds. Existing scorecards keep their course details.':'Eligibility changes apply to all finished cards in this season.';
  return '<h1>Edit '+kind+'</h1><p>'+help+'</p>'+section(record.name,form('editRecord',recordFields(kind,record),'Save changes'))+button('Cancel',"go('Admin')");
 }
+// Group administrator controls into disclosures for roster management, course setup, seasons and defaults.
 function adminView(){
+ // Group related administrator actions in a native disclosure.
  const detail=(title,contents)=>'<details><summary>'+title+'</summary>'+contents+'</details>';
  return '<h1>Club administration</h1>'+button('Pending registrations',"go('Pending registrations')")+detail('Create player',form('player',input('Display name','name')+input('Player’s ChatGPT email','email','email')+input('Social handicap','hcp','number',0,'min="-18" max="54"'),'Create player'))+
  detail('Update player profile',form('chooseProfile','<label>Player<select name="player">'+options(state.players,state.me)+'</select></label>','Edit profile'))+
@@ -486,7 +577,10 @@ function adminView(){
  (state.seasons.length?detail('Edit a season',state.seasons.map(x=>button(x.name,"editRecord('season',"+x.id+")")).join(' ')):'')+
  (state.seasons.length?detail('Default season',form('default','<label>Default season<select name="seasonId">'+options(state.seasons,state.seasons.find(s=>s.default)?.id)+'</select></label>','Save default')):'');
 }
+// Navigate the top-level window to the platform sign-out route so the Sites session can be cleared.
 function logout(){window.top.location.href='/signout-with-chatgpt?return_to=%2F';}
+// Translate native form data into the Worker’s action payloads.
+// Unchecked fields use FormData.has, repeated roster IDs use getAll, and numeric fields are converted explicitly.
 document.addEventListener('submit',async e=>{
  e.preventDefault();const f=e.target,data=new FormData(f),d=Object.fromEntries(data);
  const formId=f.getAttribute('id');
@@ -494,6 +588,7 @@ document.addEventListener('submit',async e=>{
  
  if(formId==='register'){await send({action:'register',name:d.name,hcp:d.hcp.trim()===''?null:Number(d.hcp)});return;}
  if(formId==='newRound'){await send({action:'round',season:+d.season,course:+d.course,start:+d.start,players:data.getAll('p').map(id=>({id:+id,hcp:+d['h'+id]}))},out=>{rid=out.id;pid=state.me;hole=+d.start;page='Round board';});return;}
+ // Creation has no ID or revision. An edit uses the version captured when the form opened.
  if(['editRecord','course','season'].includes(formId)){
   const edit=formId==='editRecord',kind=edit?editing.kind:formId;
   const payload={name:d.name,action:kind};
@@ -511,6 +606,7 @@ document.addEventListener('submit',async e=>{
  }
  if(formId==='chooseProfile'){profilePlayer=Number(d.player);go('Edit player profile');return;}
  if(formId==='profile'){
+  // Send optional admin-only fields only when they changed, with their original values for conflict checks.
   const emailChange=d.email!==undefined&&d.email.trim().toLowerCase()!==d.originalEmail
    ?{email:d.email,originalEmail:d.originalEmail}:{};
   const active=data.has('active'), originalActive=d.originalActive==='true';
@@ -528,6 +624,8 @@ document.addEventListener('submit',async e=>{
  if(formId==='default'){await send({action:'default',id:+d.seasonId},()=>note('Default season saved.'));return;}
  }catch(err){note(err.message);}
 });
+// Restore state on reconnect and poll visible pages every 2.5 seconds when no save is in progress.
+// The first forced refresh also handles the anonymous sign-in view.
 window.addEventListener('offline',offline);
 window.addEventListener('online',()=>refresh(true).catch(offline));
 setInterval(()=>{if(state&&!pending&&document.visibilityState==='visible')refresh().catch(e=>{if(state)offline();});},2500);

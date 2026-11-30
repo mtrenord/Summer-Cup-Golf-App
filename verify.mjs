@@ -1,20 +1,26 @@
+// Exercise the built Worker and selected browser render functions with synthetic data and in-memory SQLite.
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import worker from './dist/server/index.js';
+// Apply the migrations in order. Insert the fixture owner before the active-status migration to test existing rows.
 const sql=new DatabaseSync(':memory:');
 for(const {tag} of JSON.parse(readFileSync('drizzle/meta/_journal.json','utf8')).entries){
  sql.exec(readFileSync('drizzle/'+tag+'.sql','utf8'));
  if(tag==='0000_club')sql.prepare("INSERT INTO players(email,name,hcp,admin) VALUES(?,?,0,1)").run('owner@example.org','owner');
 }
 assert.equal(sql.prepare("SELECT active FROM players WHERE email='owner@example.org'").get().active,1);
+// Adapt local SQLite statements to D1-shaped results and change metadata.
 function stmt(query,args=[]){const s=sql.prepare(query);return {bind:(...a)=>stmt(query,a),first:()=>s.get(...args),all:()=>({results:s.all(...args)}),run:()=>{const x=s.run(...args);return {meta:{changes:x.changes,last_row_id:x.lastInsertRowid}};}};}
+// Provide the Worker’s local DB binding, including results for statements using RETURNING.
 const DB={prepare:stmt,batch:stmts=>stmts.map(s=>s.all())};
+// Invoke the Worker as a fixture identity. Assert the expected success or failure and return the parsed body.
 async function call(who,d,fail=false,email=who+'@example.org'){
  const headers={'Content-Type':'application/json','oai-authenticated-user-id':who,'oai-authenticated-user-email':email};
  const res=await worker.fetch(new Request('https://club.test/'+(d?'action':'state'),{headers,method:d?'POST':'GET',body:d?JSON.stringify(d):undefined}),{DB});const out=await res.json();assert.equal(res.ok,!fail,JSON.stringify(out));return out;
 }
+// Set up the fixture club. Exercise score validation, novelty caps, pickups, closure and finished-card corrections.
 const owner=(await call('owner')).me;
 assert.deepEqual(await call('unknown'),{registration:'unregistered',email:'unknown@example.org'});
 for(const name of ['Sam','Jo'])await call('owner',{action:'player',name,email:name.toLowerCase()+'@example.org',hcp:19});
@@ -24,12 +30,14 @@ const holes=Array.from({length:18},(_,i)=>({metres:200,par:i===0?3:4,si:i+1}));
 const {id:course}=await call('owner',{action:'course',name:'Test course',holes});
 const {id:season}=await call('owner',{action:'season',name:'Summer',minimum:2,holes:9});
 const {id}=await call('sam',{action:'round',course,season,start:10,players:[owner,sam,jo].map(id=>({id,hcp:19}))});
+// Post a card action against the fixture round with the caller, target player and expected card version.
 async function act(who,player,action,version,extra={},fail=false){return call(who,{action,player,id,version,...extra},fail);}
 await act('sam',sam,'score',0,{hole:1,score:{raw:3,flags:['A','D','L']}});
 await act('sam',sam,'score',1,{hole:2,score:{raw:4,flags:['A']}},true);
 await act('sam',sam,'score',1,{hole:10,score:{raw:'P',flags:[]}});
 await act('sam',sam,'finish',2);
 let st=await call('owner');assert.equal(st.rounds[0].closed,false);
+// Load browser definitions into a VM with lightweight DOM stubs. Hold back bootstrap network polling.
 const context={document:{querySelectorAll(){return [];},addEventListener(){},getElementById(){return {}; }},window:{addEventListener(){}},setInterval(){},structuredClone,st};
 vm.createContext(context);const ui=readFileSync('app.js','utf8').split('window.addEventListener(\'offline\'')[0];
 vm.runInContext(ui+'\nstate=st;',context);
@@ -50,6 +58,7 @@ await act('sam',sam,'score',3,{hole:1,score:{raw:4,flags:[]},reason:'Verified gr
 await act('sam',sam,'score',3,{hole:1,score:null,reason:'Stale update'},true);
 assert.equal((await call('owner')).rounds[0].cards[sam].scores[1].raw,4);
 console.log('Passed player access, score entry, concurrent-change checks, novelty limits, pickups, partial standings, group closure and correction checks.');
+// Check that course and season edits affect intended records while round snapshots remain historical.
 const editedHoles=holes.map(h=>({...h,metres:h.metres+20}));
 const editCourse={action:'course',id:course,revision:0,name:'Updated tees',holes:editedHoles};
 await call('sam',editCourse,true);
@@ -78,6 +87,7 @@ vm.runInContext('state=st',context);
 assert.match(vm.runInContext('seasonView()',context),/Eligible/);
 assert.match(vm.runInContext('editRecord("course",state.courses[0].id);editView()',Object.assign(context,{window:{scrollTo(){}}})),/value="220"/);
 console.log('Passed existing course and season edits, snapshot preservation, eligibility recalculation, edit conflict and self-managed name checks.');
+// Exercise the finish review and withdrawal sequence through the browser handlers.
 const testRound=(await call('sam',{action:'round',course,season,start:1,players:[sam,jo].map(id=>({id,hcp:0}))})).id;
 await call('sam',{action:'score',id:testRound,player:sam,version:0,hole:1,score:{raw:4,flags:[]}});
 context.st=await call('sam');
@@ -92,6 +102,7 @@ await vm.runInContext('confirmStatus()',context);
 assert.equal(vm.runInContext('round().closed',context),true);
 assert.equal(vm.runInContext('round().cards['+jo+'].status',context),'withdrawn');
 console.log('Passed scoring-screen finish and leaderboard withdrawal confirmation flows.');
+// Mark a playing partner’s card and verify hole navigation, stroke index modal state, and authorization.
 const sharedRound=(await call('sam',{action:'round',course,season,start:10,players:[sam,jo].map(id=>({id,hcp:id===sam?0:19}))})).id;
 const scoreJo={action:'score',id:sharedRound,player:jo,version:0,hole:10,score:{raw:5,flags:[]}};
 await call('owner',scoreJo,true);
@@ -149,6 +160,7 @@ assert.equal(vm.runInContext('round().cards['+jo+'].status',context),'finished')
 assert.equal(vm.runInContext('round().cards[state.me].status',context),'playing');
 await call('sam',{action:'finish',id:sharedRound,player:sam,version:1});
 await call('jo',{...scoreJo,player:sam,version:2,reason:'Closed round'},true);
+// Simulate previously saved invited cards and check their upgrade to active scoring on an open round.
 const legacyRound=(await call('sam',{action:'round',course,season,start:10,players:[sam,jo,owner].map(id=>({id,hcp:19}))})).id;
 const record=sql.prepare('SELECT body FROM records WHERE id=?').get(legacyRound);
 const legacy=JSON.parse(record.body);
@@ -168,6 +180,7 @@ assert.equal(savedLegacy[jo].scores[1].raw,4);
 assert.equal(savedLegacy[jo].scores[10].raw,5);
 console.log('Passed scoring for another player, switching cards, and enforcing card access and versions.');
 
+// Test name, handicap and email updates, optimistic conflicts, administrator access, and account linking.
 const editProfile={action:'profile',player:sam,name:'Samuel',hcp:12,originalName:'Sammy',originalHcp:19,grantAdmin:false};
 await call('sam',{...editProfile,grantAdmin:true},true);
 await call('jo',editProfile,true);
@@ -205,6 +218,7 @@ assert.match(adminForm,/name="grantAdmin"/);
 assert.match(adminForm,/name="email" type="email" value="joseph@example.org"/);
 assert.match(adminForm,/role="switch" name="active" checked/);
 assert.doesNotMatch(ownForm,/role="switch"/);
+// Simulate simultaneous late joins, preserve round handicap snapshots, and reject a closed-round join.
 const openRoundId=(await call('owner',{action:'round',course,season,start:3,players:[{id:owner,hcp:2},{id:sam,hcp:9}]})).id;
 context.st=await call('jo');
 assert.match(vm.runInContext("state=st;roundsView()",context),new RegExp('join\\('+openRoundId+'\\)'));
@@ -227,6 +241,7 @@ assert.equal(joined.cards[jo].scores[3].raw,4);
 assert.equal(joined.cards[sam].hcp,9);
 await call('jo',{...lateJoin,id:testRound},true);
 console.log('Passed open-round discovery, simultaneous joins, handicap selection, retry and closed-round checks.');
+// Verify the home leaderboard follows the default season independently of the full Season view.
 const otherSeason=(await call('owner',{action:'season',name:'Winter',minimum:1,holes:9})).id;
 context.st=await call('jo');
 const home=vm.runInContext('state=st;sid='+otherSeason+';roundsView()',context);
@@ -238,9 +253,11 @@ await call('owner',{action:'default',id:otherSeason});
 context.st=await call('jo');
 assert.match(vm.runInContext('state=st;homeSeasonBoard()',context),/Winter.*No standings yet/);
 
+// Verify self-registration, duplicate prevention, administrator approval and linking to an existing roster entry.
 const signupState=await call('applicant');
 assert.deepEqual(signupState,{email:'applicant@example.org',registration:'unregistered'});
 context.st=signupState;
+// Evaluate one browser registration action or render expression against the shared VM fixture.
 const signupUI=script=>vm.runInContext(script,context);
 const promptView=signupUI("state=st;page='Rounds';registrationView()");
 assert.match(promptView,/Would you like to register/);
@@ -291,6 +308,7 @@ assert.equal(linked.rounds.find(r=>r.id===historical).cards[linked.me].hcp,20);
 assert.equal((await call('owner')).registrations.length,0);
 console.log('Passed registration choices, validation, pending access, duplicate submissions, admin review, approval and existing profile linkage.');
 
+// Exercise deactivation, reactivation, roster filtering, and preservation of historical card data.
 const joStatus={action:'profile',player:jo,name:'Joseph',hcp:12,originalName:'Joseph',originalHcp:12,
  grantAdmin:false,active:false,originalActive:true};
 await call('jo',joStatus,true);
@@ -329,9 +347,11 @@ await call('owner',{...unlinkedStatus,active:true,originalActive:false});
 assert.equal((await call('unlinked')).me,unlinked.id);
 console.log('Passed player activation, linked and unlinked access, round eligibility, history preservation and administrator recovery checks.');
 
+// Isolate the registration alert fixture from earlier signup tests before verifying the outbox.
 sql.exec('DELETE FROM registration_email_alerts');
 sql.prepare('INSERT INTO players(email,name,hcp,admin,active) VALUES(?,?,0,1,0)')
  .run('email-inactive@example.org','Inactive email admin');
+// Construct a JSON-RPC request with optional fixture identity and return the Worker’s tool result.
 const mcp=async(method,who,params)=>{
  const headers={'Content-Type':'application/json'};
  if(who){
@@ -344,6 +364,7 @@ const mcp=async(method,who,params)=>{
  assert.equal(res.status,200);
  return (await res.json()).result;
 };
+// Call a named registration-email tool via its JSON-RPC envelope.
 const mcpTool=(who,name,args)=>mcp('tools/call',who,{name,arguments:args});
 assert.equal((await mcp('tools/list')).tools.length,3);
 assert.ok((await mcpTool(null,'claim_registration_email_alerts')).isError);
@@ -358,6 +379,7 @@ assert.deepEqual(batch.alerts.map(a=>a.to),['owner@example.org','sam@example.org
 assert.equal(otherBatch.alerts.length,0);
 assert.ok(batch.alerts.every(a=>a.body.includes('Pending registrations')&&!a.body.includes('notice-applicant')));
 const [{registrationId,adminId}]=batch.alerts;
+// Post a delivery acknowledgement for the claimed fixture registration and recipient.
 const mark=(claim,id=adminId)=>mcpTool('owner','record_registration_email_sent',{claim,registrationId,adminId:id});
 assert.ok((await mark(otherBatch.claim)).isError);
 assert.deepEqual((await mark(batch.claim)).structuredContent,{sent:true});

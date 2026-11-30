@@ -1,10 +1,21 @@
-*{box-sizing:border-box}body{margin:0;color:white;background:#203549;font:16px/1.45 system-ui,sans-serif}header{background:#182c3d;color:#fff;padding:18px max(5vw,20px);display:flex;align-items:center;justify-content:space-between}nav{display:flex;gap:5px;flex-wrap:wrap;background:#edf3f6;padding:6px max(5vw,12px)}main{max-width:900px;margin:32px auto;padding:0 16px 64px}h1,h2,h3,p{margin:0 0 .65em}h1,h2{font-family:system-ui,sans-serif}h1{font-size:clamp(32px,7vw,50px);font-weight:700;letter-spacing:-.035em}h2{font-size:25px}section,details{color:#192f3d;padding:clamp(14px,3vw,26px);background:#ffffff;border:1px solid #d5dfe5;border-radius:14px;margin:12px 0}button,select,input{font:inherit;border-radius:8px;padding:9px 12px;border:1px solid #a2b5c2}button{background:#edf3f6;color:#203549;cursor:pointer;min-height:44px;font-weight:600}button.primary,button[aria-pressed=true]{color:white;background:#203549}button:disabled{opacity:.45;cursor:default}nav button{background:transparent;border:0}nav button.current{background:#dce8f0}input,select{background:#fff;max-width:100%}label{display:grid;gap:3px;margin-bottom:10px}label.inline{display:inline-flex;align-items:center;gap:8px}summary{cursor:pointer;font-weight:650}details[open] summary{margin-bottom:14px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row>*{margin-bottom:0}.metric{font:500 52px system-ui,sans-serif;color:#203549}.small,small{color:#4e6371}table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:right;padding:8px 5px;border-bottom:1px solid #dde5e7}th:first-child,td:first-child{text-align:left}th{font-size:12px;color:#4e6371}.scroll{overflow-x:auto}.total{font-weight:700;background:#edf3f6}.holegrid{display:grid;grid-template-columns:38px repeat(3,minmax(0,1fr));gap:5px;align-items:center;margin:5px 0}.holegrid input,.green-coordinates input{width:100%;min-width:0}form{max-width:620px}#login{max-width:400px}#scoring{border-top:5px solid #718694}.controls button{min-width:60px;font-size:20px}.badge{display:inline-block;background:#edf3f6;border-radius:20px;padding:3px 10px;font-size:13px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #4784ae}button.link{background:none;border:0;text-decoration:underline;padding:3px}
+/* Shared sizing, page colours and typography. */
+*{box-sizing:border-box}body{margin:0;color:white;background:#203549;font:16px/1.45 system-ui,sans-serif}header{background:#182c3d;color:#fff;padding:18px max(5vw,20px);display:flex;align-items:center;justify-content:space-between}nav{display:flex;gap:5px;flex-wrap:wrap;background:#edf3f6;padding:6px max(5vw,12px)}main{max-width:900px;margin:32px auto;padding:0 16px 64px}h1,h2,h3,p{margin:0 0 .65em}h1,h2{font-family:system-ui,sans-serif}h1{font-size:clamp(32px,7vw,50px);font-weight:700;letter-spacing:-.035em}h2{font-size:25px}section,details{color:#192f3d;padding:clamp(14px,3vw,26px);background:#ffffff;border:1px solid #d5dfe5;border-radius:14px;margin:12px 0}
+/* Native control sizing and shared primary, pressed, disabled and focus styling. */
+button,select,input{font:inherit;border-radius:8px;padding:9px 12px;border:1px solid #a2b5c2}button{background:#edf3f6;color:#203549;cursor:pointer;min-height:44px;font-weight:600}button.primary,button[aria-pressed=true]{color:white;background:#203549}button:disabled{opacity:.45;cursor:default}nav button{background:transparent;border:0}nav button.current{background:#dce8f0}input,select{background:#fff;max-width:100%}label{display:grid;gap:3px;margin-bottom:10px}label.inline{display:inline-flex;align-items:center;gap:8px}summary{cursor:pointer;font-weight:650}details[open] summary{margin-bottom:14px}
+/* Wrap rows on small screens and allow wide score tables to scroll within their container. */
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row>*{margin-bottom:0}.metric{font:500 52px system-ui,sans-serif;color:#203549}.small,small{color:#4e6371}table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:right;padding:8px 5px;border-bottom:1px solid #dde5e7}th:first-child,td:first-child{text-align:left}th{font-size:12px;color:#4e6371}.scroll{overflow-x:auto}.total{font-weight:700;background:#edf3f6}
+/* Course edit fields can shrink within their grid tracks without creating horizontal overflow. */
+.holegrid{display:grid;grid-template-columns:38px repeat(3,minmax(0,1fr));gap:5px;align-items:center;margin:5px 0}.holegrid input,.green-coordinates input{width:100%;min-width:0}form{max-width:620px}
+/* Older view selectors and shared badges are retained with the base control styles. */
+#login{max-width:400px}#scoring{border-top:5px solid #718694}.controls button{min-width:60px;font-size:20px}.badge{display:inline-block;background:#edf3f6;border-radius:20px;padding:3px 10px;font-size:13px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #4784ae}button.link{background:none;border:0;text-decoration:underline;padding:3px}
 
+/* Show the dismissible status banner only when its live region contains a message. */
 #alert:has(#alert-message:not(:empty)){display:flex;align-items:center;justify-content:space-between;gap:12px;color:#192f3d;background:#e2edf4;padding:4px 5vw}
 #alert-message{min-width:0;overflow-wrap:anywhere}
 #alert-dismiss{flex:none;width:44px;padding:0;border:0;background:transparent;font:400 28px/1 system-ui}
 #alert-dismiss:hover{background:#cddde8}
 
+/* Position the Home link, signed-in name and disclosure menu over the main view. */
 header{position:relative;gap:12px;z-index:2}
 .home-button{flex-shrink:0;padding:0;border:0;background:transparent;color:inherit;font:700 23px system-ui,sans-serif}
 #who{margin-left:auto;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
@@ -16,6 +27,7 @@ header{position:relative;gap:12px;z-index:2}
 #nav{position:absolute;right:max(5vw,20px);top:calc(100% - 8px);width:min(230px,90vw);display:grid;background:#ffffff;border:1px solid #d5dfe5;border-radius:12px;padding:6px;box-shadow:0 12px 32px #13233230}
 #nav button{text-align:left}
 summary:focus-visible{outline:3px solid #75b8e5}
+/* Use a narrower scoring layout with circular hole navigation and a scorecard shortcut. */
 main:has(.score-page){max-width:650px;margin:0 auto;padding:0 clamp(10px,3vw,22px) 40px}
 .hole-head{text-align:center;color:white;padding:20px 0 6px}
 .hole-head p{margin:0;color:#e6eef1}
@@ -26,6 +38,7 @@ main:has(.score-page){max-width:650px;margin:0 auto;padding:0 clamp(10px,3vw,22p
 .hole-switch .hole-number{width:76px;height:76px;border-radius:50%;display:grid;align-content:center;margin:0;background:#fff;color:#203549;font:700 34px/1 system-ui}
 .hole-switch .hole-number:hover{background:#e6eef1}
 .hole-switch small{font:600 13px/1.3 system-ui}
+/* Scoring card surface. The transparent native select overlays the player name and remains keyboard focusable. */
 #scoring{border:0;border-radius:20px;background:white;color:#192f3d;padding:clamp(15px,4vw,28px)}
 .player-line,.adjusted{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #dde5e7;padding-bottom:12px}
 .player-line .player-picker{position:relative;display:flex;align-items:center;gap:8px;min-width:0;margin:0;min-height:44px;font:700 clamp(20px,5vw,28px)/1.2 system-ui;cursor:pointer}
@@ -34,9 +47,11 @@ main:has(.score-page){max-width:650px;margin:0 auto;padding:0 clamp(10px,3vw,22p
 .player-picker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .player-picker:focus-within{outline:3px solid #4784ae;outline-offset:2px;border-radius:4px}
 .player-line strong{flex:none;background:#edf3f6;border-radius:7px;padding:6px 10px;white-space:nowrap}
+/* Stroke stepper uses large touch targets and a centred, tabular stroke count. */
 .stepper{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;align-items:center;text-align:center;padding:18px clamp(4px,5vw,45px)}
 .stepper button{border:2px solid #254359;background:white;color:#203549;border-radius:50%;width:60px;height:60px;font:400 38px/1 system-ui;padding:0}
 .stepper b{display:block;font:700 46px/1.1 system-ui;font-variant-numeric:tabular-nums}
+/* Align handicap shots, hole points and the total-points scorecard button in equal tracks. */
 .score-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .score-stats>div,.score-stats .total-points{background:#edf3f6;border-radius:8px;padding:9px 3px;font-size:14px;font-weight:600}
 .score-stats .total-points{border:0;background:#203549;color:white}
@@ -44,12 +59,14 @@ main:has(.score-page){max-width:650px;margin:0 auto;padding:0 clamp(10px,3vw,22p
 .shots-label{position:relative;padding-inline-end:30px}
 .stroke-info{position:absolute;inset-inline-end:0;top:50%;transform:translateY(-50%);width:30px;min-height:30px;padding:0;border:0;background:transparent;font-size:18px}
 .score-stats b{display:block;font-size:24px}
+/* Wrap scoring and navigation actions where space is limited. Keep the numerical par emphasis in the label. */
 .quick-score,.round-links{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 .quick-score button{border-radius:30px;padding-inline:22px;background:white;border-color:#385765}
 .quick-score .par-button{font-weight:400}
 .quick-score{margin-top:16px}
 .adjusted{margin:8px 0 14px;padding-bottom:6px;font-size:14px}
 #scoring h3{font-size:16px}
+/* Use paint and an absolutely positioned lock to distinguish novelty states without resizing the buttons. */
 .novelties button{position:relative}
 .novelties button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff}
 .novelties button[aria-describedby]{opacity:1;color:#42586a;background:#e8eef2}
@@ -59,10 +76,12 @@ main:has(.score-page){max-width:650px;margin:0 auto;padding:0 clamp(10px,3vw,22p
 .novelty-lock::after{left:0;bottom:0;width:9px;height:6px;border:3px solid currentColor;border-radius:1px}
 .round-links button{background:transparent;border-color:#718694;color:white}
 
+/* Provide legible type and button contrast on the dark page outside the scoring card. */
 main > button.primary{background:white;color:#203549}
 .badge{color:#203549}
 input,select{color:#192f3d;accent-color:#203549}
 
+/* Starting-roster search and selection, with a narrow handicap field for each selected player. */
 .invite-list{margin:20px 0 16px;padding:0;border:0;min-width:0}
 .invite-list legend{font-size:20px;font-weight:700;padding:0}
 .invite-list p{font-size:14px}
@@ -75,10 +94,12 @@ input,select{color:#192f3d;accent-color:#203549}
 .invite-row[hidden],.invite-hcp[hidden]{display:none}
 .invite-count{font-weight:650}
 
+/* Scroll long history lists with a sticky table header in the same scroll region. */
 .history-list{overflow:auto}
 .history-list .scroll{overflow:visible}
 .history-list th{position:sticky;top:0;background:#e8eff5;color:#192f3d}
 
+/* Place coordinate fields side by side when their container can fit both tracks. Stack them when it cannot. */
 .green-coordinates{
  display:grid;
  grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));
@@ -86,6 +107,7 @@ input,select{color:#192f3d;accent-color:#203549}
  margin:8px 0 16px;
 }
 .green-coordinates label{min-width:0;margin:0}
+/* Native dialog shell plus distance reading and close controls. */
 .green-distance,.stroke-index{width:min(90vw,24rem);border:0;border-radius:14px;padding:24px;color:#192f3d}
 .green-distance::backdrop,.stroke-index::backdrop{background:#182c3dbb}
 .green-distance[open]{display:grid;place-items:center;min-height:180px;padding:48px 16px;text-align:center}
@@ -93,10 +115,12 @@ input,select{color:#192f3d;accent-color:#203549}
 .distance-reading{font-size:clamp(2.5rem,12vw,4.5rem);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .distance-close{position:absolute;top:4px;right:4px;width:44px;padding:0;border:0;background:transparent;font:400 28px/1 system-ui}
 .distance-close:hover{background:#edf3f6}
+/* Reduce horizontal button padding on compact score screens. */
 @media(max-width:480px){
  .quick-score button{padding-inline:10px}
 }
 
+/* Style the native active-status checkbox as a switch and show the corresponding state label. */
 .player-status{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .player-status input{appearance:none;position:relative;flex:none;width:44px;height:26px;margin:0;padding:0;border:0;border-radius:20px;background:#607485;cursor:pointer}
 .player-status input::before{content:"";position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:white}

@@ -1,3 +1,4 @@
+# Ignore generated Worker assets, scratch Python caches and local database files.
 dist/
 __pycache__/
 *.sqlite3*

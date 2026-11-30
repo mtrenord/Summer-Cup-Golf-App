@@ -1,0 +1,57 @@
+# Scoring and rounds
+
+## Round and card lifecycle
+
+1. **Create a round.** Choose a course, season, starting hole and at least one active player. Starting cards use the submitted round handicaps and begin as `playing`. The server stores a course snapshot, so later course edits preserve scoring history.
+2. **Join an open round.** An active account can join for itself. A new card uses the player’s profile handicap at that moment. A repeat join for an already-playing card leaves its scores and card version intact. An invited card from an older open round is treated as playing.
+3. **Mark a card.** Someone with a playing or finished card in the round can enter scores for a player whose card is playing while the round remains open. The round creator or an active club admin can correct finished cards, with a reason retained in the round record.
+4. **Finish or withdraw.** Finishing needs at least one scored hole. The round creator or an administrator can mark a playing card with no scores as a no-show. The owner or a round manager can withdraw a playing or invited card. A round closes when all cards are finished, withdrawn or no-show.
+
+[Browser scoring controls](../app.js) · [Worker card rules](../worker.mjs) · [Request details](api.md#round-and-card-actions)
+
+## From strokes to points
+
+Each scored hole stores **actual strokes** as a positive whole number or `"P"` for pickup, and an array of novelty codes. The client calculates scores from these fields and the round snapshot.
+
+| Step | Rule |
+| --- | --- |
+| Handicap shots | Divide the round handicap across 18 holes. For a positive handicap, assign the remainder to the lowest stroke indexes. For a negative handicap, subtract the remainder from the highest indexes. A handicap of 20 gives two shots on indexes 1 and 2, one on the other holes. A handicap of −1 deducts one shot on index 18. |
+| Adjusted strokes | Subtract one stroke per selected novelty and apply a minimum of 1. |
+| Stableford points | `max(0, 2 + par + shots - adjustedStrokes)`. Use the handicap of the selected card. |
+| Pickup | Counts as a scored hole worth zero points. Totals for actual and adjusted strokes omit the pickup and are labelled partial. |
+| Blank hole | Shows a dash and contributes no points or played holes. **Clear score** removes the stored record for that hole. |
+
+### Worked example
+
+On a fictional par 4 with stroke index 7, Casey has a round handicap of 10, hits 5 actual strokes and uses Asterisk.
+
+1. `shots(10, 7)` grants one shot. The first ten stroke indexes receive the remainder of the handicap.
+2. `result` reads `{raw: 5, flags: ['A']}` and calculates adjusted strokes as `5 − 1 = 4`.
+3. `result` computes `max(0, 2 + 4 + 1 − 4) = 3` Stableford points.
+4. `totals` adds 5 actual strokes, 4 adjusted strokes, 3 Stableford points and 1 played hole to the card.
+
+See [the browser calculation reference](source-reference.md#browser-state-and-helpers) for the function links.
+
+### Novelty limits and layout
+
+- `A` is **Asterisk**, once per front nine and once per back nine. The code uses hole numbers 1–9 and 10–18, regardless of where the group starts.
+- `D` is **Par 3 Driver**, once per card and only on a par 3.
+- `L` is **Lefty/Righty**, once per card.
+- A pickup carries no novelties. The scoring UI requires recorded strokes before selection. The Worker rejects unknown or duplicate flags and too many uses.
+- For a novelty selected on the current hole, the button uses a filled background, inset outline and pressed state. A used novelty on another hole is disabled and shows a corner lock. The lock takes no layout space, and the accessible description states whether it was used on this nine or this round.
+
+## Walkthrough for marking and finishing another player’s card
+
+1. Casey opens an active round and taps the player name on the scoring screen to select Robin. `selectScoringPlayer` updates the card ID and keeps the hole.
+2. Casey taps **Par** on hole 7. `editScore` builds a `score` action with the round ID, Robin’s ID, hole, strokes, flags and expected card version. `send` posts it to `/action`.
+3. `updateCard` checks Casey’s participation and Robin’s card status, validates the score and increments Robin’s card version. The Worker writes the round JSON only if its record revision still matches. It re-reads and retries on a round revision collision, while a stale target card version is rejected.
+4. The client fetches fresh state. Casey can tap either the hole circle or **Total points** to inspect Robin’s scorecard, then use **Back to scoring** to return to the same player and hole.
+5. Casey selects **Finish Robin’s card**. `changeStatus` captures the reviewed card version. `confirmStatus` saves the `finish` action after review, and the app displays **Card finished. Season standings updated.** The finished card contributes to the season even if other players’ cards remain open.
+
+## Standings and corrections
+
+The round leaderboard orders cards by total round points. The season table aggregates points and played holes from finished cards, then ranks by points per hole. A zero-point scored hole contributes to the denominator. A qualifying round is a finished card with at least the season’s minimum played holes. Eligibility compares each player’s qualifying-round count with the season minimum.
+
+Playing cards and withdrawn cards with recorded scores may appear in a season table, but only finished cards contribute to its aggregates. No-show and invited cards, and withdrawn cards with no scores, are omitted. Exact points-per-hole ties share a rank, and the display rounds to two decimals.
+
+A round manager can open a finished card through its leaderboard or available history link and select a hole to correct. The server stores the editor, reason, timestamp and before/after values. The client’s next refresh recalculates displayed points from the corrected card.
