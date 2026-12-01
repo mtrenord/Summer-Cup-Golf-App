@@ -4,8 +4,8 @@
 
 | Item | Verified during documentation |
 | --- | --- |
-| Production | Sites version **39**, deployed successfully from `35939f6249577f3d32a1423a6bc005d093357142`. [Live Summer Cup](https://social-golf-club-scorecards.stripyroadrunner256.chatgpt.site) |
-| GitHub | `main` was at `21e639ec565cb190d2e868d36591dfa80503d25c`. Its snapshot includes the scorecard player-picker change. Production also includes the newer scoring controls, live distance, dismissible notices, player administration, and registration email queue. Its D1 migration history also differs. [Compared GitHub revision](https://github.com/mtrenord/Summer-Cup-Golf-App/tree/21e639ec565cb190d2e868d36591dfa80503d25c) |
+| Production | Sites version **40** deployed successfully from `8adbd55876ab2a6d12793ff791a1d868c91720ff`. [Live Summer Cup](https://social-golf-club-scorecards.stripyroadrunner256.chatgpt.site) |
+| GitHub | The previous `main` revision, `21e639ec565cb190d2e868d36591dfa80503d25c`, included the scorecard player picker. The version 40 public snapshot includes the newer scoring controls, live distance, dismissible notices, player administration, the Gmail queue, and the locked-novelty overlay. [Previous GitHub revision](https://github.com/mtrenord/Summer-Cup-Golf-App/tree/21e639ec565cb190d2e868d36591dfa80503d25c) |
 | D1 | The live `DB` binding reports the five application tables listed in [Database and migrations](data.md#tables-and-relationships). |
 | Email | The linked **Email Summer Cup admins about registrations** task is enabled and runs hourly in the Australia/Sydney timezone. An authenticated queue read returned zero pending alerts. The latest recorded run was marked complete with delivery reported as unknown. No live email was sent to verify this documentation. |
 
@@ -53,7 +53,7 @@ The code controls the queue, message content and authorization. The schedule and
 | Change | Start here |
 | --- | --- |
 | Handicap shots or Stableford formula | `shots`, `result` and the displays that use `totals` in [app.js](../app.js). |
-| Novelty names, usage rules and button states | `nNames` and `scoreView` in [app.js](../app.js), validation in `updateCard` in [worker.mjs](../worker.mjs), and the novelty styles in [style.css](../style.css). Keep client and server rules aligned. |
+| Novelty names, usage rules and button states | `nNames`, `usedNoveltyHole`, `showNoveltyUse` and `scoreView` in [app.js](../app.js), validation in `updateCard` in [worker.mjs](../worker.mjs), and the novelty styles in [style.css](../style.css). Keep client and server rules aligned. |
 | Default course or season | `setupView`, `defaultSnapshot`, and the Admin forms in [app.js](../app.js). The Worker validates default changes and `getState` projects them to the browser. |
 | Roster linking, administrator rights or access | `currentPlayer`, `approveRegistration` and the `profile` action in [worker.mjs](../worker.mjs). See [the account lifecycle](data.md#account-lifecycle). |
 | Who gets registration emails | The [0005 trigger](../drizzle/0005_registration_email_alerts.sql) controls which administrators are queued. Use a new migration to change the trigger. `pendingEmailAlerts` rechecks eligibility in [worker.mjs](../worker.mjs). |

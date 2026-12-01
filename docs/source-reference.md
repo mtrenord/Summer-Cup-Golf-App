@@ -54,7 +54,7 @@ The [README](../README.md) links to the maintained guides. The build does not in
 | [`nNames`](../app.js#L274) | Map the stored novelty codes to the names shared by scoring and scorecards. | Novelty buttons and scorecard flag labels. |
 | [`participates`](../app.js#L276) | Treat playing and finished members as round participants. A finished player may mark other active cards. | `canScore` and the leaderboard’s **Open scoring** action. |
 | [`canScore`](../app.js#L278) | Match the Worker’s scoring rules for active cards and manager corrections to finished cards. | Scoring and scorecard display and `editScore`. |
-| [`historyPanels`](../app.js#L481) | Remember disclosure and scroll positions only while the History screen is active. | `draw` saves or clears it, and `historyPanel` restores disclosure state. |
+| [`historyPanels`](../app.js#L515) | Remember disclosure and scroll positions only while the History screen is active. | `draw` saves or clears it, and `historyPanel` restores disclosure state. |
 
 ### Browser state fields
 
@@ -98,29 +98,31 @@ The [README](../README.md) links to the maintained guides. The build does not in
 | [`greenDistance`](../app.js#L288) | Compute the great-circle distance between two coordinates in decimal degrees, rounded to metres. | Location watch callback in `showGreenDistance`. |
 | [`showGreenDistance`](../app.js#L296) | Track device location while the native modal is open, updating its live region with distance or error text. Releasing the watch on close stops updates for both the close button and Escape. | **Distance** button. |
 | [`showStrokeIndex`](../app.js#L330) | Show the current hole’s stored stroke index in a modal with an accessible heading. | Info button next to **Shots**. |
-| [`scoreView`](../app.js#L344) | Render the current hole, selected player, calculated metrics and scoring controls. Used novelty buttons keep their labels and geometry, with a decorative lock and an accessible description. | **Score** page rendering. |
-| [`step`](../app.js#L356) | Give each stroke stepper button an accessible action name. | `scoreView` stroke decrease and increase buttons. |
-| [`editScore`](../app.js#L379) | Convert a scoring control into a replacement score, pickup, novelty toggle or deletion. Send the card version and require a reason when correcting a finished card. | Stroke controls and novelty buttons. |
-| [`changeStatus`](../app.js#L395) | Open confirmation for a finish, withdrawal or no-show, remembering the player and reviewed version. | Finish or participation controls. |
-| [`statusView`](../app.js#L402) | Show the intended transition, relevant card totals and the cancel and confirmation controls. | **Confirm status** view. |
-| [`confirmStatus`](../app.js#L412) | Reject a card that changed since confirmation opened. Save the status change and return to the leaderboard. | The action button on the confirmation screen. |
-| [`cardView`](../app.js#L418) | Render the selected card’s hole rows, half-round subtotals and total. Editable holes link back to scoring. | Scorecard view from a hole circle, points, board or history. |
-| [`boardView`](../app.js#L432) | Rank cards by round points. Show participation actions appropriate to the viewer, card status and round closure. | Round standings from new round, scorecard, scoring, rounds or history. |
-| [`seasonView`](../app.js#L446) | Select a season by ID, default or fallback and display its qualification thresholds and full table. | **Season** menu and the home leaderboard shortcut. |
-| [`homeSeasonBoard`](../app.js#L452) | Provide the compact points-per-hole summary for the default season on the Rounds screen. | `roundsView`. |
-| [`seasonTable`](../app.js#L460) | Aggregate finished cards for the selected season. Qualifying rounds count towards eligibility separately. Rank by the exact points-to-holes ratio, then format the display to two decimal places. | `seasonView` and the compact home leaderboard. |
-| [`sizeHistoryLists`](../app.js#L483) | Measure the sixth row to cap tall lists while retaining scrolling. Recalculate after expansion or resize. | Post-render sizing, resize events and History disclosures. |
-| [`historyPanel`](../app.js#L495) | Render a keyboard-scrollable region inside a disclosure, restoring the open state when available. | `historyView`. |
-| [`historyView`](../app.js#L500) | List the viewer’s finished cards and leaderboards for all closed rounds. | **History** menu view. |
-| [`profileView`](../app.js#L506) | Render self-service fields or the administrator’s editor. Original values support conditional updates on save. | **Profile** menu and administrator roster editing. |
-| [`defaultSnapshot`](../app.js#L525) | Store the currently configured default course with the form so the server can detect a concurrent change. | Course editor and standalone default course form. |
-| [`confirmCourseChange`](../app.js#L529) | Ask before replacing or clearing an existing default. Resolve false on cancel or Escape. | Course and default-course save dispatch. |
-| [`recordFields`](../app.js#L544) | Render either season eligibility fields or all 18 course rows, including optional distance and coordinate fields. | Create and edit course or season forms. |
-| [`editRecord`](../app.js#L556) | Capture the original course or season record for editing, including its optimistic revision. | Course and season selection controls in Admin. |
-| [`editView`](../app.js#L562) | Render the selected course or season editor and its save and cancel actions. | Shared course and season editor. |
-| [`adminView`](../app.js#L568) | Group administrator controls into disclosures for roster management, course setup, seasons and defaults. | **Admin** menu view. |
-| [`detail`](../app.js#L570) | Group related administrator actions in a native disclosure. | `adminView` form group rendering. |
-| [`logout`](../app.js#L581) | Navigate the top-level window to the platform sign-out route so the Sites session can be cleared. | Profile and inactive confirmation screen sign-out button. |
+| [`usedNoveltyHole`](../app.js#L343) | Find usage on another hole of this card. Asterisk checks the current nine. | `scoreView` and `showNoveltyUse`. |
+| [`showNoveltyUse`](../app.js#L349) | Show existing usage without changing the card. Only Go to hole changes the selection. | Locked novelty controls on the scoring screen. |
+| [`scoreView`](../app.js#L377) | Render the current hole, selected player, calculated metrics and scoring controls. Used novelty buttons open the usage dialog instead of sending a score edit. | **Score** page rendering. |
+| [`step`](../app.js#L390) | Give each stroke stepper button an accessible action name. | `scoreView` stroke decrease and increase buttons. |
+| [`editScore`](../app.js#L413) | Convert a scoring control into a replacement score, pickup, novelty toggle or deletion. Send the card version and require a reason when correcting a finished card. | Stroke controls and novelty buttons. |
+| [`changeStatus`](../app.js#L429) | Open confirmation for a finish, withdrawal or no-show, remembering the player and reviewed version. | Finish or participation controls. |
+| [`statusView`](../app.js#L436) | Show the intended transition, relevant card totals and the cancel and confirmation controls. | **Confirm status** view. |
+| [`confirmStatus`](../app.js#L446) | Reject a card that changed since confirmation opened. Save the status change and return to the leaderboard. | The action button on the confirmation screen. |
+| [`cardView`](../app.js#L452) | Render the selected card’s hole rows, half-round subtotals and total. Editable holes link back to scoring. | Scorecard view from a hole circle, points, board or history. |
+| [`boardView`](../app.js#L466) | Rank cards by round points. Show participation actions appropriate to the viewer, card status and round closure. | Round standings from new round, scorecard, scoring, rounds or history. |
+| [`seasonView`](../app.js#L480) | Select a season by ID, default or fallback and display its qualification thresholds and full table. | **Season** menu and the home leaderboard shortcut. |
+| [`homeSeasonBoard`](../app.js#L486) | Provide the compact points-per-hole summary for the default season on the Rounds screen. | `roundsView`. |
+| [`seasonTable`](../app.js#L494) | Aggregate finished cards for the selected season. Qualifying rounds count towards eligibility separately. Rank by the exact points-to-holes ratio, then format the display to two decimal places. | `seasonView` and the compact home leaderboard. |
+| [`sizeHistoryLists`](../app.js#L517) | Measure the sixth row to cap tall lists while retaining scrolling. Recalculate after expansion or resize. | Post-render sizing, resize events and History disclosures. |
+| [`historyPanel`](../app.js#L529) | Render a keyboard-scrollable region inside a disclosure, restoring the open state when available. | `historyView`. |
+| [`historyView`](../app.js#L534) | List the viewer’s finished cards and leaderboards for all closed rounds. | **History** menu view. |
+| [`profileView`](../app.js#L540) | Render self-service fields or the administrator’s editor. Original values support conditional updates on save. | **Profile** menu and administrator roster editing. |
+| [`defaultSnapshot`](../app.js#L559) | Store the currently configured default course with the form so the server can detect a concurrent change. | Course editor and standalone default course form. |
+| [`confirmCourseChange`](../app.js#L563) | Ask before replacing or clearing an existing default. Resolve false on cancel or Escape. | Course and default-course save dispatch. |
+| [`recordFields`](../app.js#L578) | Render either season eligibility fields or all 18 course rows, including optional distance and coordinate fields. | Create and edit course or season forms. |
+| [`editRecord`](../app.js#L590) | Capture the original course or season record for editing, including its optimistic revision. | Course and season selection controls in Admin. |
+| [`editView`](../app.js#L596) | Render the selected course or season editor and its save and cancel actions. | Shared course and season editor. |
+| [`adminView`](../app.js#L602) | Group administrator controls into disclosures for roster management, course setup, seasons and defaults. | **Admin** menu view. |
+| [`detail`](../app.js#L604) | Group related administrator actions in a native disclosure. | `adminView` form group rendering. |
+| [`logout`](../app.js#L615) | Navigate the top-level window to the platform sign-out route so the Sites session can be cleared. | Profile and inactive confirmation screen sign-out button. |
 
 ### Browser event entry points
 
@@ -128,12 +130,12 @@ The [README](../README.md) links to the maintained guides. The build does not in
 | --- | --- |
 | [`document.addEventListener('keydown'`](../app.js#L121) | Escape closes the navigation disclosure. |
 | [`document.addEventListener('click'`](../app.js#L122) | A click outside closes the disclosure. |
-| [`window.addEventListener('resize'`](../app.js#L493) | Resizes the open History scroll regions. |
-| [`document.addEventListener('submit'`](../app.js#L584) | Dispatches all forms by form ID, converts browser fields to request values and shows validation errors. |
-| [`window.addEventListener('offline'`](../app.js#L629) | Pauses scoring and issues a notification. |
-| [`window.addEventListener('online'`](../app.js#L630) | Reloads state on reconnect. |
-| [`setInterval(`](../app.js#L631) | Polls every 2.5 seconds with visible, loaded state and no write pending. |
-| [`refresh(true).catch`](../app.js#L632) | Starts the initial state load and shows the sign-in view if loading fails before a snapshot exists. |
+| [`window.addEventListener('resize'`](../app.js#L527) | Resizes the open History scroll regions. |
+| [`document.addEventListener('submit'`](../app.js#L618) | Dispatches all forms by form ID, converts browser fields to request values and shows validation errors. |
+| [`window.addEventListener('offline'`](../app.js#L663) | Pauses scoring and issues a notification. |
+| [`window.addEventListener('online'`](../app.js#L664) | Reloads state on reconnect. |
+| [`setInterval(`](../app.js#L665) | Polls every 2.5 seconds with visible, loaded state and no write pending. |
+| [`refresh(true).catch`](../app.js#L666) | Starts the initial state load and shows the sign-in view if loading fails before a snapshot exists. |
 
 ## Worker
 
@@ -184,10 +186,10 @@ The [README](../README.md) links to the maintained guides. The build does not in
 | [`DB`](../verify.mjs#L17) | Provide the Worker’s local DB binding, including results for statements using RETURNING. | Every Worker request made by the integration tests. |
 | [`call`](../verify.mjs#L19) | Invoke the Worker as a fixture identity. Assert the expected success or failure and return the parsed body. | Test scenarios that act as fixture members, applicants and administrators. |
 | [`act`](../verify.mjs#L34) | Post a card action against the fixture round with the caller, target player and expected card version. | Actions focused on the first fixture round. |
-| [`signupUI`](../verify.mjs#L261) | Evaluate one browser registration action or render expression against the shared VM fixture. | Registration view and transition checks in the browser VM. |
-| [`mcp`](../verify.mjs#L355) | Construct a JSON-RPC request with optional fixture identity and return the Worker’s tool result. | Discovery and tool requests in the registration alert tests. |
-| [`mcpTool`](../verify.mjs#L368) | Call a named registration-email tool via its JSON-RPC envelope. | Queue, claims and acknowledgement checks. |
-| [`mark`](../verify.mjs#L383) | Post a delivery acknowledgement for the claimed fixture registration and recipient. | Delivery acknowledgement cases. |
+| [`signupUI`](../verify.mjs#L268) | Evaluate one browser registration action or render expression against the shared VM fixture. | Registration view and transition checks in the browser VM. |
+| [`mcp`](../verify.mjs#L362) | Construct a JSON-RPC request with optional fixture identity and return the Worker’s tool result. | Discovery and tool requests in the registration alert tests. |
+| [`mcpTool`](../verify.mjs#L375) | Call a named registration-email tool via its JSON-RPC envelope. | Queue, claims and acknowledgement checks. |
+| [`mark`](../verify.mjs#L390) | Post a delivery acknowledgement for the claimed fixture registration and recipient. | Delivery acknowledgement cases. |
 
 ## CSS components
 
@@ -210,7 +212,7 @@ The [README](../README.md) links to the maintained guides. The build does not in
 | [`.invite-list, .invite-row, .invite-choice, .invite-hcp, .invite-count`](../style.css#L84) | Roster search layout, checked-row highlight and explicit visibility rules. |
 | [`.history-list`](../style.css#L97) | History scrolling and sticky header. |
 | [`.green-coordinates`](../style.css#L102) | Responsive grid that lets coordinate fields stack and shrink. |
-| [`.green-distance, .stroke-index, .distance-reading, .distance-close`](../style.css#L110) | Modal sizing, backdrop, centred distance reading and accessible close styling. |
+| [`.green-distance, .stroke-index, .novelty-use, .distance-reading, .distance-close`](../style.css#L110) | Modal sizing, backdrop, centred distance reading and accessible close styling. |
 | [`480px breakpoint`](../style.css#L118) | Reduces quick-score action padding on compact screens. |
 | [`.player-status and .player-status-value`](../style.css#L123) | Checked style, switch thumb and selected status label. |
 
@@ -223,10 +225,10 @@ The [README](../README.md) links to the maintained guides. The build does not in
 | [`Course and season editing`](../verify.mjs#L62) | Course seed, snapshot stability, conflicts and changes to qualification. |
 | [`Finish and withdrawal`](../verify.mjs#L91) | Confirmation pages, refresh and group closure after status changes. |
 | [`Shared scoring`](../verify.mjs#L106) | Player selection, separate scores and versions, stroke index modal and permission checks. |
-| [`Legacy rounds`](../verify.mjs#L164) | Previously invited cards in open rounds become scoreable. |
-| [`Profile editing`](../verify.mjs#L184) | Authorization, email validation, linkage, conflict detection and handicap snapshot preservation. |
-| [`Open-round joins`](../verify.mjs#L222) | Discoverability, simultaneous joins, retry and closed-round guard. |
-| [`Season settings`](../verify.mjs#L245) | Home board follows the saved default while full standings retain their own selection. |
-| [`Registration`](../verify.mjs#L257) | Pending state, repeat submission, approval and linking to an existing roster profile. |
-| [`Active roster`](../verify.mjs#L312) | Deactivation, access restrictions, reactivation, preservation of data and the last-admin guard. |
-| [`Registration alerts`](../verify.mjs#L351) | Admin-only tool access, duplicate suppression, concurrent claims, expiry and delivery acknowledgement. |
+| [`Legacy rounds`](../verify.mjs#L171) | Previously invited cards in open rounds become scoreable. |
+| [`Profile editing`](../verify.mjs#L191) | Authorization, email validation, linkage, conflict detection and handicap snapshot preservation. |
+| [`Open-round joins`](../verify.mjs#L229) | Discoverability, simultaneous joins, retry and closed-round guard. |
+| [`Season settings`](../verify.mjs#L252) | Home board follows the saved default while full standings retain their own selection. |
+| [`Registration`](../verify.mjs#L264) | Pending state, repeat submission, approval and linking to an existing roster profile. |
+| [`Active roster`](../verify.mjs#L319) | Deactivation, access restrictions, reactivation, preservation of data and the last-admin guard. |
+| [`Registration alerts`](../verify.mjs#L358) | Admin-only tool access, duplicate suppression, concurrent claims, expiry and delivery acknowledgement. |

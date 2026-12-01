@@ -122,6 +122,13 @@ assert.equal(vm.runInContext('card().scores[hole].raw',context),4);
 vm.runInContext('selectScoringPlayer('+jo+')',context);
 assert.equal(vm.runInContext('card().scores[hole].raw',context),5);
 assert.equal(vm.runInContext('card().hcp',context),19);
+// Asterisk stays within its nine, while the other novelties search the whole card.
+const usageCard={scores:{2:{flags:['A','L']},12:{flags:['A','D']}}};
+context.usageCard=usageCard;
+for(const [flag,currentHole,expected] of [['A',4,2],['A',10,12],['A',2,null],['D',4,12],['L',10,2]]){
+ assert.equal(vm.runInContext('usedNoveltyHole(usageCard,'+JSON.stringify(flag)+','+currentHole+')',context),expected);
+}
+delete context.usageCard;
 const closeStrokeIndex={};
 let strokeDialog;
 context.document.createElement=tag=>{

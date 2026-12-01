@@ -108,8 +108,8 @@ input,select{color:#192f3d;accent-color:#203549}
 }
 .green-coordinates label{min-width:0;margin:0}
 /* Native dialog shell plus distance reading and close controls. */
-.green-distance,.stroke-index{width:min(90vw,24rem);border:0;border-radius:14px;padding:24px;color:#192f3d}
-.green-distance::backdrop,.stroke-index::backdrop{background:#182c3dbb}
+.green-distance,.stroke-index,.novelty-use{width:min(90vw,24rem);border:0;border-radius:14px;padding:24px;color:#192f3d}
+.green-distance::backdrop,.stroke-index::backdrop,.novelty-use::backdrop{background:#182c3dbb}
 .green-distance[open]{display:grid;place-items:center;min-height:180px;padding:48px 16px;text-align:center}
 .green-distance p{margin:0;overflow-wrap:anywhere}
 .distance-reading{font-size:clamp(2.5rem,12vw,4.5rem);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}

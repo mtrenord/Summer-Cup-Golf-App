@@ -194,7 +194,7 @@ function helpView(){
    <p><b>Shots</b> is your handicap allowance for this hole. Tap <b>ⓘ</b> beside it to see the hole’s stroke index, then tap <b>Close</b> to return to scoring. Matching par after novelty and handicap adjustments earns 2 Stableford points. Each stroke better earns one more point, and each stroke worse earns one fewer, down to zero.</p>
    <ul><li><b>💩</b> means a scored hole worth zero points. It counts as a hole played.</li><li><b>Pick up</b> records a P and zero points. Stroke totals are shown as partial.</li><li><b>Clear score</b> returns the hole to a dash (—). An unscored hole contributes neither points nor a hole played.</li></ul>`),
   topic('Measure distance to the green', `<p>When the selected hole has green coordinates, tap <b>Distance</b> beside <b>Pick up</b> and allow location access. The overlay shows the distance to the centre of the green in metres and updates as your device reports a new location. Tap <b>×</b> or press <b>Escape</b> to stop updates and return to scoring. If the app can’t get a reading, the overlay shows a message.</p>`),
-  topic('Apply a novelty', `<p>Enter your actual strokes first, then tap the novelty on the scoring screen. A selected novelty has a filled button with an inset outline. Tap it again to remove it. A lock means the novelty was already used on another hole. The adjusted score is your actual strokes minus one for each selected novelty, with a minimum of one.</p>
+  topic('Apply a novelty', `<p>Enter your actual strokes first, then tap the novelty on the scoring screen. A selected novelty has a filled button with an inset outline. Tap it again to remove it. Tap a locked novelty to see the hole where it was used. Choose <b>Go to hole</b> to jump there or <b>Close</b> to keep scoring this hole. The adjusted score is your actual strokes minus one for each selected novelty, with a minimum of one.</p>
    <ul><li><b>Asterisk</b> may be used once on holes 1–9 and once on holes 10–18.</li><li><b>Par 3 Driver</b> may be used once per round on a par 3.</li><li><b>Lefty/Righty</b> may be used once per round.</li></ul><p>Novelties are unavailable on a pick-up.</p>`),
   topic('Score for another player and finish their card', `<ol>
    <li>On <b>Rounds → Active rounds</b>, join the group if needed, then tap <b>Resume scoring</b>.</li>
@@ -339,17 +339,51 @@ function showStrokeIndex(){
  document.body.append(dialog);
  dialog.showModal();
 }
+// Find usage on another hole of this card. Asterisk checks the current nine.
+function usedNoveltyHole(c,flag,currentHole){
+ const use=Object.entries(c.scores).find(([n,entry])=>
+  +n!==currentHole&&entry.flags.includes(flag)&&(flag!=='A'||(+n<=9)===(currentHole<=9)));
+ return use?Number(use[0]):null;
+}
+// Show existing usage without changing the card. Only Go to hole changes the selection.
+function showNoveltyUse(flag){
+ const usedHole=usedNoveltyHole(card(),flag,hole);
+ if(usedHole===null)return;
+ const dialog=document.createElement('dialog');
+ dialog.className='novelty-use';
+ dialog.setAttribute('aria-labelledby','novelty-use-title');
+ dialog.innerHTML=`<h2 id="novelty-use-title">${esc(nNames[flag])} was used on hole ${usedHole}</h2>
+  <div class="row"><button type="button" autofocus>Close</button><button type="button" class="primary">Go to hole</button></div>`;
+ const [close,jump]=dialog.querySelectorAll('button');
+ close.onclick=()=>dialog.close();
+ jump.onclick=()=>dialog.close('jump');
+ dialog.onclose=()=>{
+  dialog.remove();
+  if(!state||state.registration||page!=='Score')return;
+  if(dialog.returnValue==='jump'){
+   hole=usedHole;
+   draw();
+   document.querySelector('.hole-number')?.focus();
+  }else{
+   // The scoring view might have refreshed while the dialog was open.
+   $('novelty-'+flag)?.focus();
+  }
+ };
+ document.body.append(dialog);
+ dialog.showModal();
+}
 // Render the current hole, selected player, calculated metrics and scoring controls.
-// Used novelty buttons keep their labels and geometry, with a decorative lock and an accessible description.
+// Used novelty buttons open the usage dialog instead of sending a score edit.
 function scoreView(){
  const r=round(),c=card(),h=r.course.holes[hole-1],v=result(r,c,hole),s=c.scores[hole],editable=canScore(r,c),locked=!online||!editable;
- // Asterisk availability is split into holes 1–9 and 10–18. Driver and Lefty/Righty are scoped to the whole card.
  const novelty=Object.keys(nNames).map(f=>{
- const used=Object.entries(c.scores).some(([n,entry])=>+n!==hole && entry.flags.includes(f) && (f!=='A'||(+n<=9)===(hole<=9)));
- const active=s?.flags.includes(f)??false;
- const disabled=locked||used||!s||s.raw==='P'||f==='D'&&h.par!==3;
- const description=f==='A'?'novelty-used-nine':'novelty-used-round';
- return `<button type="button" aria-pressed="${active}" onclick="editScore('flag','${f}')" ${disabled?'disabled':''} ${used?'aria-describedby="'+description+'"':''}>${esc(nNames[f])}${used?'<span class="novelty-lock" aria-hidden="true"></span>':''}</button>`;
+  if(usedNoveltyHole(c,f,hole)!==null){
+   const description=f==='A'?'novelty-used-nine':'novelty-used-round';
+   return `<button id="novelty-${f}" type="button" aria-haspopup="dialog" aria-describedby="${description}" onclick="showNoveltyUse('${f}')">${esc(nNames[f])}<span class="novelty-lock" aria-hidden="true"></span></button>`;
+  }
+  const active=s?.flags.includes(f)??false;
+  const disabled=locked||!s||s.raw==='P'||f==='D'&&h.par!==3;
+  return `<button type="button" aria-pressed="${active}" onclick="editScore('flag','${f}')" ${disabled?'disabled':''}>${esc(nNames[f])}</button>`;
  }).join('');
  const totalPoints=totals(r,c).points;
  // Give each stroke stepper button an accessible action name.

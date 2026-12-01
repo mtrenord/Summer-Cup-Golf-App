@@ -2,9 +2,9 @@
 
 Summer Cup is a social golf scoring app. Club members create and join rounds, mark each other’s cards, and track Stableford points. Club administrators maintain the roster, courses, seasons, and registration requests.
 
-This guide describes the production source for Sites version **39**, commit `35939f6249577f3d32a1423a6bc005d093357142`. At the time of review, [GitHub main](https://github.com/mtrenord/Summer-Cup-Golf-App/tree/21e639ec565cb190d2e868d36591dfa80503d25c) was at `21e639e`. See [the source comparison](docs/operations.md#source-and-live-configuration) before using GitHub as a deployment base.
+This guide covers the public source snapshot of Summer Cup Sites version **40**, built from Sites commit `8adbd55876ab2a6d12793ff791a1d868c91720ff`. It includes the locked-novelty overlay and hole navigation.
 
-This GitHub branch is a public source snapshot for review and local development. The historical round import is represented by a no-op migration in this snapshot. Use the Sites source and its original migration history for production releases.
+This repository is a public source snapshot for review and local development. The historical round import is represented by a no-op migration. Use the Sites source and its original migration history for production releases. See [Maintainer operations](docs/operations.md#source-and-live-configuration) for the source comparison.
 
 ## Start here
 

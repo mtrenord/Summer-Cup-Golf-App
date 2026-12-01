@@ -38,7 +38,7 @@ See [the browser calculation reference](source-reference.md#browser-state-and-he
 - `D` is **Par 3 Driver**, once per card and only on a par 3.
 - `L` is **Lefty/Righty**, once per card.
 - A pickup carries no novelties. The scoring UI requires recorded strokes before selection. The Worker rejects unknown or duplicate flags and too many uses.
-- For a novelty selected on the current hole, the button uses a filled background, inset outline and pressed state. A used novelty on another hole is disabled and shows a corner lock. The lock takes no layout space, and the accessible description states whether it was used on this nine or this round.
+- For a novelty selected on the current hole, the button uses a filled background, inset outline and pressed state. A previously used novelty shows a corner lock without changing the button size. Tap it or activate it with the keyboard to see the hole where it was used. **Go to hole** opens that hole on the same card. **Close** or **Escape** keeps the current hole and returns focus to the lock. These actions do not change scores or novelty selections. The accessible description states whether usage is limited to this nine or this round.
 
 ## Walkthrough for marking and finishing another player’s card
 
