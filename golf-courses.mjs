@@ -40,13 +40,14 @@ function golfSummary(source){
  };
 }
 // Retain the original yardage and distinguish metres supplied by the provider from a conversion.
-function golfHole(hole){
+function golfHole(hole,index){
  const yardage=golfWhole(hole?.yardage,1,2000)?hole.yardage:null;
  const supplied=golfWhole(hole?.meters,1,1500)?hole.meters:null;
  const converted=yardage===null?null:Math.round(yardage*0.9144);
  return {
   par:golfWhole(hole?.par,2,7)?hole.par:null,
   si:golfWhole(hole?.handicap,1,18)?hole.handicap:null,
+  suggestedSi:hole?.handicap==null&&index<18?index+1:null,
   yardage,metres:supplied??(golfWhole(converted,1,1500)?converted:null),providerMetres:supplied
  };
 }
@@ -60,7 +61,9 @@ function golfTee(source,group){
  if(holeCount!==18)issues.push('Round setup supports 18-hole tees.');
  if(holes.length!==holeCount)issues.push('The tee has incomplete hole data.');
  if(holes.some(h=>h.par===null))issues.push('One or more holes are missing a valid par.');
- if(indexes.includes(null)||new Set(indexes).size!==indexes.length)issues.push('Stroke indexes are missing or repeated.');
+ const suppliedIndexes=indexes.filter(index=>index!==null);
+ if(holes.some(h=>h.si===null&&h.suggestedSi===null)||new Set(suppliedIndexes).size!==suppliedIndexes.length)
+  issues.push('Stroke indexes are invalid or repeated.');
  const ratings=Object.fromEntries(golfRatingFields.map(key=>[key,golfNumber(source?.[key])]).filter(([,v])=>v!==null));
  return {group,name,key:JSON.stringify([group,name.toLowerCase()]),holeCount,holes,issues,ratings,
   parTotal:golfNumber(source?.par_total),totalYards:golfNumber(source?.total_yards),totalMetres:golfNumber(source?.total_meters)};
@@ -141,7 +144,7 @@ async function golfUpstream(env,path,{query,method='GET',body}={}){
  catch{throw golfFailure(502,'GolfCourseAPI returned an unreadable response.');}
 }
 async function golfDetail(env,id,fresh=false){
- const key='course:'+id;
+ const key='course:v2:'+id;
  const cached=!fresh&&await golfCacheGet(env.DB,key);
  if(cached)return cached;
  const payload=await golfUpstream(env,'/v1/courses/'+id);
@@ -194,7 +197,7 @@ async function golfImported(db,id,key){
 function golfBaseline(tee){
  return Array.from({length:18},(_,i)=>{
   const source=tee.holes[i];
-  return {par:source?.par??null,metres:source?.metres??null,si:source?.si??null};
+  return {par:source?.par??null,metres:source?.metres??null,si:source?.si??source?.suggestedSi??null};
  });
 }
 // The draft retains local overrides by comparing the saved course to its last provider snapshot.

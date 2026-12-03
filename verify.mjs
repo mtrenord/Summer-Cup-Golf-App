@@ -411,7 +411,10 @@ const golfTestCourse={
  tees:{
   male:[{tee_name:'Blue',number_of_holes:18,course_rating:72.3,slope_rating:125,bogey_rating:94,front_course_rating:36.4,
    holes:Array.from({length:18},(_,i)=>({par:4,handicap:i+1,yardage:400,...(i===0?{meters:370}:{})}))}],
-  female:[{tee_name:'Red',number_of_holes:9,holes:Array.from({length:9},(_,i)=>({par:4,handicap:i+1,yardage:300}))}]
+  female:[
+   {tee_name:'Blue',number_of_holes:18,holes:Array.from({length:18},(_,i)=>({par:4,handicap:18-i,yardage:350}))},
+   {tee_name:'Red',number_of_holes:9,holes:Array.from({length:9},(_,i)=>({par:4,handicap:i+1,yardage:300}))}
+  ]
  }
 };
 let testPaid=false,providerSearches=0,patchWrites=0,createWrites=0,conflictPatch=true;
@@ -423,12 +426,12 @@ globalThis.fetch=async (url,init={})=>{
  if(path.pathname==='/v1/search'){
   providerSearches++;
   assert.equal(path.searchParams.get('search_query'),'Test Links');
-  return Response.json({courses:[{...golfTestCourse,tees:{male:1,female:1}}]});
+  return Response.json({courses:[{...golfTestCourse,tees:{male:1,female:2}}]});
  }
  if(path.pathname==='/v1/proximity'){
   assert.equal(path.searchParams.get('unit'),'km');
   if(!testPaid)return Response.json({error:'upgrade'},{status:403});
-  return Response.json({courses:[{...golfTestCourse,tees:{male:1,female:1},distance:2.1}]});
+  return Response.json({courses:[{...golfTestCourse,tees:{male:1,female:2},distance:2.1}]});
  }
  if(path.pathname==='/v1/courses/'+golfTestId){
   if(init.method==='PATCH'){
@@ -479,7 +482,7 @@ try{
  await golfCall('search',{auth:golfTestHeaders,query:{q:'Test Links'}});
  assert.equal(providerSearches,1);
  const {course:provider}=await golfCall('details',{auth:golfTestHeaders,query:{id:golfTestId}});
- const [blue,red]=provider.tees;
+ const [blue,womenBlue,red]=provider.tees;
  assert.equal(blue.holes[0].metres,370);
  assert.equal(blue.holes[1].metres,366);
  assert.equal(blue.holes[1].yardage,400);
@@ -499,6 +502,32 @@ try{
  assert.deepEqual((await golfCall('details',{auth:golfTestHeaders,query:{id:golfTestId}})).imported,[blue.key]);
  assert.equal(sql.prepare('SELECT status FROM golf_course_requests WHERE id=?').get(legacy).status,'pending');
  await golfCall('save',{auth:golfTestHeaders,data:submit,expect:409});
+ // Matching tee names in different rating groups must keep distinct stroke indexes through scoring.
+ vm.runInContext(readFileSync('course-tools.js','utf8'),context);
+ for(const [tee,handicaps,holeOneShots] of [
+  [blue,golfTestCourse.tees.male[0].holes.map(h=>h.handicap),1],
+  [womenBlue,golfTestCourse.tees.female[0].holes.map(h=>h.handicap),0]
+ ]){
+  assert.deepEqual(tee.holes.map(h=>h.si),handicaps);
+  const choice={providerId:golfTestId,teeKey:tee.key};
+  const draft=await golfCall('preview',{auth:golfTestHeaders,data:choice});
+  assert.deepEqual(draft.holes.map(h=>h.si),handicaps);
+  context.teePreview=draft;
+  assert.match(vm.runInContext('courseDraftRows(teePreview)',context),
+   new RegExp('aria-label="Hole 1 stroke index" value="'+handicaps[0]+'"'));
+  const teeId=tee.group==='male'?imported:(await golfCall('save',{
+   auth:golfTestHeaders,data:{...choice,sourceVersion:draft.sourceVersion,name:draft.name,holes:draft.holes}
+  })).id;
+  const saved=(await call('owner')).courses.find(c=>c.id===teeId);
+  assert.equal(saved.provider.group,tee.group);
+  assert.deepEqual(saved.holes.map(h=>h.si),handicaps);
+  const {id:roundId}=await call('owner',{action:'round',course:teeId,season,start:1,players:[{id:owner,hcp:5}]});
+  await call('owner',{action:'score',id:roundId,player:owner,version:0,hole:1,score:{raw:4,flags:[]}});
+  context.importedRound=(await call('owner')).rounds.find(r=>r.id===roundId);
+  assert.deepEqual(context.importedRound.course.holes.map(h=>h.si),handicaps);
+  assert.equal(vm.runInContext('shots(importedRound.cards['+owner+'].hcp,importedRound.course.holes[0].si)',context),holeOneShots);
+  assert.equal(vm.runInContext('result(importedRound,importedRound.cards['+owner+'],1).points',context),2+holeOneShots);
+ }
  const current=async()=> (await call('owner')).courses.find(c=>c.id===imported);
  const first=await current();
  const {id:historicalRound}=await call('owner',{action:'round',course:imported,season,start:1,players:[{id:owner,hcp:0}]});
@@ -508,9 +537,17 @@ try{
  await call('owner',{action:'defaultCourse',id:imported,expectedDefault:resultState.defaultCourse??null});
  golfTestCourse.tees.male[0].holes[0].par=3;
  golfTestCourse.tees.male[0].holes[1].yardage=420;
- golfTestCourse.tees.male[0].holes[2].handicap=2;
+ golfTestCourse.tees.male[0].holes[2].handicap=4;
+ delete golfTestCourse.tees.male[0].holes[3].handicap;
+ golfTestCourse.tees.male[0].holes[4].handicap=null;
  const refreshApi=await golfCall('preview',{auth:golfTestHeaders,data:{courseId:imported}});
- assert.ok(refreshApi.tee.issues.some(i=>i.includes('repeated')));
+ assert.deepEqual(refreshApi.holes.slice(2,5).map(h=>h.si),[4,4,5]);
+ assert.deepEqual(refreshApi.tee.holes.slice(2,5).map(h=>h.si),[4,null,null]);
+ context.teePreview=refreshApi;
+ assert.match(vm.runInContext('courseStrokeIndexNotes(teePreview,false)',context),/no stroke index for holes 4, 5/);
+ assert.match(vm.runInContext('courseStrokeIndexNotes(teePreview,false)',context),/Index 4 is used on holes 3, 4/);
+ assert.match(vm.runInContext('courseDraftRows(teePreview)',context),/aria-label="Hole 4 stroke index" value="4"/);
+ assert.match(vm.runInContext('courseDraftRows(teePreview,true)',context),/aria-label="Hole 5 stroke index" value="5"/);
  assert.equal(refreshApi.holes[0].par,5);
  assert.equal(refreshApi.holes[1].metres,384);
  const refreshSave={...selected,courseId:imported,revision:refreshApi.local.revision,name:first.name,sourceVersion:refreshApi.sourceVersion,holes:refreshApi.holes};

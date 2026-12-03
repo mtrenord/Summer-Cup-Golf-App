@@ -35,12 +35,26 @@ function courseTeePreview(tee){
   (tee.issues.length?'<p>'+esc(tee.issues.join(' '))+'</p>':'')+
   '<details><summary>Hole data</summary>'+table(['Hole','Par','Index','Metres','Yards'],rows)+'</details>';
 }
+// Show provider omissions separately from the editable hole-number suggestions.
+function courseStrokeIndexConflict(indexes){
+ const duplicates=[...new Set(indexes.filter((si,i)=>si!=null&&indexes.indexOf(si)!==i))];
+ return duplicates.length?'<strong>Resolve duplicate stroke indexes before saving.</strong> '+
+  duplicates.map(si=>esc('Index '+si+' is used on holes '+indexes.flatMap((value,i)=>value===si?[i+1]:[]).join(', '))+'.').join(' '):'';
+}
+function courseStrokeIndexNotes(preview,useProvider){
+ const source=preview.tee.holes;
+ const suggested=source.flatMap(h=>h.suggestedSi==null?[]:[h.suggestedSi]);
+ const indexes=useProvider?source.map(h=>h.si??h.suggestedSi):preview.holes.map(h=>h.si);
+ return (suggested.length?'<p>GolfCourseAPI supplied no stroke index for holes '+esc(suggested.join(', '))+
+  '. The suggested stroke index for each is its hole number. Review the editable indexes before saving.</p>':'')+
+  '<div data-course-index-conflict aria-live="polite">'+courseStrokeIndexConflict(indexes)+'</div>';
+}
 function courseDraftRows(preview,useProvider=false){
  const source=preview.tee.holes;
  return preview.holes.map((h,i)=>{
   const api=source[i]??{},old=preview.local?.holes[i];
   const field=(key,title,low,high)=>'<input type="number" name="'+key+i+'" aria-label="Hole '+(i+1)+' '+title+
-   '" value="'+esc(useProvider?(api[key]??''):(h[key]??''))+'" min="'+low+'" max="'+high+'"'+(key==='metres'?'':' required')+'>';
+   '" value="'+esc((useProvider?(api[key]??(key==='si'?api.suggestedSi:null)):h[key])??'')+'" min="'+low+'" max="'+high+'"'+(key==='metres'?'':' required')+'>';
   const values=entry=>entry?esc([entry.par??'—',entry.si??'—',entry.metres??'—'].join(' / ')):'—';
   return row([i+1,values(old),values(source[i]),field('par','par',2,7),field('si','stroke index',1,18),field('metres','metres',1,1500)]);
  }).join('');
@@ -95,6 +109,7 @@ function openCourseTools(mode='search',localId=null){
     tee.holeCount!==18?'<p>This tee can be previewed. Round setup currently supports 18-hole tees.</p>':
     '<form data-course-form="save"><label>Summer Cup course name<input name="name" maxlength="120" required value="'+esc(preview.name)+'"></label>'+
     '<p>Current and API values are shown as par / stroke index / metres. Review the editable values before saving. Existing green coordinates are kept.</p>'+
+    courseStrokeIndexNotes(preview,useProvider)+
     (local?courseCommand('Use API values','use-api'):'')+
     table(['Hole','Current','API','Par','Index','Metres'],courseDraftRows(preview,useProvider))+
     '<button class="primary">'+(local?'Save course':'Import tee')+'</button></form>');
@@ -169,6 +184,14 @@ function openCourseTools(mode='search',localId=null){
    setStatus('GolfCourseAPI saved course '+result.providerId+'.');
    content.innerHTML=courseCommand('Close','close','',true);
   });
+ });
+ dialog.addEventListener('input',event=>{
+  if(!event.target.matches('[data-course-form="save"] input[name^="si"]'))return;
+  const fields=event.target.form.querySelectorAll('input[name^="si"]');
+  const indexes=Array.from(fields,field=>field.value===''?null:Number(field.value));
+  const conflict=courseStrokeIndexConflict(indexes);
+  const notice=content.querySelector('[data-course-index-conflict]');
+  if(notice.innerHTML!==conflict)notice.innerHTML=conflict;
  });
  dialog.addEventListener('submit',event=>{
   event.preventDefault();event.stopPropagation();

@@ -36,19 +36,19 @@ The [README](../README.md) links to the maintained guides. The build does not in
 | --- | --- | --- |
 | [`golfLocation`](../golf-courses.mjs#L24) | External course coordinates describe the facility, never the centre of a green. | Provider course summaries and details. |
 | [`golfHole`](../golf-courses.mjs#L43) | Retain the original yardage and distinguish metres supplied by the provider from a conversion. | Normalizes provider par, index and distance values. |
-| [`golfBudget`](../golf-courses.mjs#L95) | Atomic per-minute budgets are shared across Worker instances. | Administrator and upstream request limits. |
-| [`golfUpstream`](../golf-courses.mjs#L108) | The caller supplies only a fixed API operation, encoded provider ID and validated parameters. | Every server request to the course provider. |
-| [`golfPaid`](../golf-courses.mjs#L167) | The API contract exposes entitlement through a 403 on proximity, rather than an account endpoint. | Subscription-gated nearby search and upstream edits. |
-| [`golfDraft`](../golf-courses.mjs#L201) | The draft retains local overrides by comparing the saved course to its last provider snapshot. | Local import, link and refresh comparison. |
-| [`golfVersion`](../golf-courses.mjs#L241) | Import checks both the local revision and the provider snapshot reviewed in the form. | Review snapshot checks before saving or sending. |
-| [`golfProviderInput`](../golf-courses.mjs#L275) | Only fields writable in the OpenAPI contract are forwarded. The provider owns facility coordinates. | Validates the payload before creating a provider preview. |
+| [`golfBudget`](../golf-courses.mjs#L98) | Atomic per-minute budgets are shared across Worker instances. | Administrator and upstream request limits. |
+| [`golfUpstream`](../golf-courses.mjs#L111) | The caller supplies only a fixed API operation, encoded provider ID and validated parameters. | Every server request to the course provider. |
+| [`golfPaid`](../golf-courses.mjs#L170) | The API contract exposes entitlement through a 403 on proximity, rather than an account endpoint. | Subscription-gated nearby search and upstream edits. |
+| [`golfDraft`](../golf-courses.mjs#L204) | The draft retains local overrides by comparing the saved course to its last provider snapshot. | Local import, link and refresh comparison. |
+| [`golfVersion`](../golf-courses.mjs#L244) | Import checks both the local revision and the provider snapshot reviewed in the form. | Review snapshot checks before saving or sending. |
+| [`golfProviderInput`](../golf-courses.mjs#L278) | Only fields writable in the OpenAPI contract are forwarded. The provider owns facility coordinates. | Validates the payload before creating a provider preview. |
 
 ## Course dialogs
 
 | Symbol | Role | Entry point or caller |
 | --- | --- | --- |
-| [`openCourseTools`](../course-tools.js#L51) | Own the dialog's temporary navigation, preview and busy state without modifying a scorecard. | Admin search, import, link, refresh and upstream review entry point. |
-| [`showCourseProviderActions`](../course-tools.js#L223) | Discover paid controls after the editor renders. The server also checks every upstream write. | Course editor actions after subscription discovery. |
+| [`openCourseTools`](../course-tools.js#L65) | Own the dialog's temporary navigation, preview and busy state without modifying a scorecard. | Admin search, import, link, refresh and upstream review entry point. |
+| [`showCourseProviderActions`](../course-tools.js#L246) | Discover paid controls after the editor renders. The server also checks every upstream write. | Course editor actions after subscription discovery. |
 
 ## Browser state and helpers
 
