@@ -624,9 +624,10 @@ function adminView(){
  const detail=(title,contents)=>'<details><summary>'+title+'</summary>'+contents+'</details>';
  return '<h1>Club administration</h1>'+button('Pending registrations',"go('Pending registrations')")+detail('Create player',form('player',input('Display name','name')+input('Player’s ChatGPT email','email','email')+input('Social handicap','hcp','number',0,'min="-18" max="54"'),'Create player'))+
  detail('Update player profile',form('chooseProfile','<label>Player<select name="player">'+options(state.players,state.me)+'</select></label>','Edit profile'))+
- detail('Create course',form('course',recordFields('course'),'Save course')+
+ detail('Create course',
   section('Golf Course API','<p>Search for a golf course, preview its tees and hole data, and import a tee into Summer Cup.</p>'+
-   button('Search and import courses','openCourseTools()')))+
+   button('Search and import courses','openCourseTools()'))+
+  '<h2>Add a course manually</h2>'+form('course',recordFields('course'),'Save course'))+
  (state.courses.length?detail('Edit a course',form('chooseCourse','<label>Course<select name="record">'+options(state.courses)+'</select></label>','Edit course')):'')+
  (state.courses.length?detail('Default course',form('defaultCourse',defaultSnapshot()+'<label>Default course<select name="courseId">'+options(state.courses,state.defaultCourse)+'</select></label>','Save default')):'')+
  detail('Create season',form('season',recordFields('season'),'Create season'))+
