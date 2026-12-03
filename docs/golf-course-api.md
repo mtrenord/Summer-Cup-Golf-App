@@ -2,7 +2,7 @@
 
 ## Find and import a tee
 
-As an active club administrator, choose **Admin → Search and import courses**. Search for a club or course, then select **View tees**. Results show the location and the number of tees for each rating group. Expand **Hole data** on a tee to see par, stroke index, metres and original yards. An imported tee is marked **Already in Summer Cup**.
+As an active club administrator, choose **Admin → Create course → Search and import courses**. Search for a club or course, then select **View tees**. Results show the location and the number of tees for each rating group. Expand **Hole data** on a tee to see par, stroke index, metres and original yards. An imported tee is marked **Already in Summer Cup**.
 
 **Find courses near me** appears when the configured GolfCourseAPI account supports proximity search. It asks for the device’s location on demand and looks up courses within 25 km. Name search remains available if the device or the provider cannot return nearby results.
 
@@ -10,7 +10,7 @@ As an active club administrator, choose **Admin → Search and import courses**.
 
 1. Choose **Review import** for a tee. Review its ratings, warnings and hole data. Confirm the course name and select **Import tee** to save it for round setup.
 2. Check the current, API and proposed values by hole. When GolfCourseAPI omits a stroke index, the preview suggests the hole number and lists the affected holes. Edit the suggestions if needed. Resolve repeated or invalid indexes and fill in missing pars before saving. Nine-hole tees can be previewed. The scorer requires an 18-hole tee.
-3. From **Admin → Edit a course**, open a manual course to link it to an API tee, or choose **Refresh from GolfCourseAPI** on a linked course. The proposed values retain fields that differ from the previous provider baseline. **Use API values** fills the form from the current provider data for review. The preview always retains manually maintained green coordinates. Saving keeps the course ID, default selection and existing round snapshots.
+3. From **Admin → Edit a course**, choose a course and select **Edit course**. Open a manual course to link it to an API tee, or choose **Refresh from GolfCourseAPI** on a linked course. The proposed values retain fields that differ from the previous provider baseline. **Use API values** fills the form from the current provider data for review. The preview always retains manually maintained green coordinates. Saving keeps the course ID, default selection and existing round snapshots.
 
 The app groups playable tee records by provider course in the round picker. Shared metadata lives in `golf_course_catalog` under the provider’s opaque course ID. A Summer Cup course record supplies the playable tee and its local overrides. GolfCourseAPI groups are `male` and `female`. Each tee retains its name, hole count, totals and available course, slope and bogey ratings for the full course and each nine. The provider’s `handicap` field supplies the hole stroke index. Use `meters` when present. Otherwise multiply `yardage` by 0.9144 and round to a whole metre. Keep provider yardage even when an administrator enters a local distance.
 

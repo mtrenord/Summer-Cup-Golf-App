@@ -215,10 +215,10 @@ function helpView(){
  ];
  const adminHelp=admin()? '<h2>Club administration</h2>'+
   topic('Set up courses, seasons and club defaults', `<p>Under <b>Admin → Create course</b>, enter each hole’s par and stroke index. Use each stroke index from 1 to 18 once. The hole length in metres is optional. For live distance readings, enter both <b>Latitude</b> and <b>Longitude</b> for the centre of the green under that hole, in decimal degrees, or leave both blank. Tap <b>Save course</b> to finish.</p>
-   <p>To revise a course, open <b>Edit a course</b>, choose the course, make your changes and tap <b>Save changes</b>. Existing scorecards keep the par and stroke index from when the round was created. Live distance uses the current green coordinates.</p>
+   <p>To revise a course, open <b>Edit a course</b>, select the course, tap <b>Edit course</b>, make your changes and tap <b>Save changes</b>. Existing scorecards keep the par and stroke index from when the round was created. Live distance uses the current green coordinates.</p>
    <p>To set the starting course for everyone, open <b>☰ → Admin → Default course</b>, choose the course and tee colour, then tap <b>Save default</b>. You can also tick <b>Set as default course</b> when creating or editing a course. Confirm the change if another course is currently the default. To clear the default, edit the current default course and untick the box. Cancelling the confirmation keeps your form open.</p>
-   <p>Under <b>Create season</b>, set the qualifying round and hole requirements. <b>Edit a season</b> updates eligibility for finished cards in that season. To preselect a season for new rounds, open <b>Default season</b>, choose it and tap <b>Save default</b>.</p>`)+
-  topic('Import and refresh GolfCourseAPI courses', `<p>Open <b>Admin → Search and import courses</b> to search by club or course name. Choose a tee and review its ratings, par, stroke index and metres before importing. If the provider omits a stroke index, the preview suggests the hole number and lists the affected holes. You can edit those suggestions and must resolve any duplicates before saving. Open an existing course to link it or use <b>Refresh from GolfCourseAPI</b>. The preview lets you keep local values and preserves green coordinates and existing scorecards.</p>
+   <p>Under <b>Create season</b>, set the qualifying round and hole requirements. To update eligibility for finished cards, open <b>Edit a season</b>, select the season and tap <b>Edit season</b>. To preselect a season for new rounds, open <b>Default season</b>, choose it and tap <b>Save default</b>.</p>`)+
+  topic('Import and refresh GolfCourseAPI courses', `<p>Open <b>Admin → Create course → Search and import courses</b> to search by club or course name. Choose a tee and review its ratings, par, stroke index and metres before importing. If the provider omits a stroke index, the preview suggests the hole number and lists the affected holes. You can edit those suggestions and must resolve any duplicates before saving. Open an existing course to link it or use <b>Refresh from GolfCourseAPI</b>. The preview lets you keep local values and preserves green coordinates and existing scorecards.</p>
    <p>With Pro or Enterprise you can find courses nearby and authorise separate changes to GolfCourseAPI. Review the exact provider request before sending, especially when replacing an entire tee set.</p>`)+
   topic('Register players and grant admin access', `<p>Open <b>☰ → Admin → Pending registrations</b> to review a request. Check the name, email and handicap, then select <b>Approve</b> to grant player access. A matching unlinked player profile keeps its existing details and cards.</p><p>To register someone directly, open <b>☰ → Admin → Create player</b>. Enter the player’s display name, ChatGPT sign-in email and social handicap.</p>
    <p>For an existing player, choose <b>Update player profile</b>, select the player and tap <b>Edit profile</b>. Update their name, email address or handicap. Use <b>Active player</b> to control app access and availability for new rounds. Existing scorecards and history are kept. If the player already has a linked ChatGPT account, changing their email address keeps that account linked. To give them club administration rights, tick <b>Grant club administrator access</b> and tap <b>Save profile</b>.</p>`)+
@@ -622,13 +622,15 @@ function editView(){
 function adminView(){
  // Group related administrator actions in a native disclosure.
  const detail=(title,contents)=>'<details><summary>'+title+'</summary>'+contents+'</details>';
- return '<h1>Club administration</h1>'+button('Pending registrations',"go('Pending registrations')")+button('Search and import courses','openCourseTools()')+detail('Create player',form('player',input('Display name','name')+input('Player’s ChatGPT email','email','email')+input('Social handicap','hcp','number',0,'min="-18" max="54"'),'Create player'))+
+ return '<h1>Club administration</h1>'+button('Pending registrations',"go('Pending registrations')")+detail('Create player',form('player',input('Display name','name')+input('Player’s ChatGPT email','email','email')+input('Social handicap','hcp','number',0,'min="-18" max="54"'),'Create player'))+
  detail('Update player profile',form('chooseProfile','<label>Player<select name="player">'+options(state.players,state.me)+'</select></label>','Edit profile'))+
- detail('Create course',form('course',recordFields('course'),'Save course'))+
- (state.courses.length?detail('Edit a course',state.courses.map(x=>button(x.name,"editRecord('course',"+x.id+")")).join(' ')):'')+
+ detail('Create course',form('course',recordFields('course'),'Save course')+
+  section('Golf Course API','<p>Search for a golf course, preview its tees and hole data, and import a tee into Summer Cup.</p>'+
+   button('Search and import courses','openCourseTools()')))+
+ (state.courses.length?detail('Edit a course',form('chooseCourse','<label>Course<select name="record">'+options(state.courses)+'</select></label>','Edit course')):'')+
  (state.courses.length?detail('Default course',form('defaultCourse',defaultSnapshot()+'<label>Default course<select name="courseId">'+options(state.courses,state.defaultCourse)+'</select></label>','Save default')):'')+
  detail('Create season',form('season',recordFields('season'),'Create season'))+
- (state.seasons.length?detail('Edit a season',state.seasons.map(x=>button(x.name,"editRecord('season',"+x.id+")")).join(' ')):'')+
+ (state.seasons.length?detail('Edit a season',form('chooseSeason','<label>Season<select name="record">'+options(state.seasons)+'</select></label>','Edit season')):'')+
  (state.seasons.length?detail('Default season',form('default','<label>Default season<select name="seasonId">'+options(state.seasons,state.seasons.find(s=>s.default)?.id)+'</select></label>','Save default')):'');
 }
 // Navigate the top-level window to the platform sign-out route so the Sites session can be cleared.
@@ -659,6 +661,9 @@ document.addEventListener('submit',async e=>{
   await send(payload,()=>{page='Admin';note(kind==='course'?'Course saved.':'Season saved.');});return;
  }
  if(formId==='chooseProfile'){profilePlayer=Number(d.player);go('Edit player profile');return;}
+ if(formId==='chooseCourse'||formId==='chooseSeason'){
+  editRecord(formId==='chooseCourse'?'course':'season',Number(d.record));return;
+ }
  if(formId==='profile'){
   // Send optional admin-only fields only when they changed, with their original values for conflict checks.
   const emailChange=d.email!==undefined&&d.email.trim().toLowerCase()!==d.originalEmail

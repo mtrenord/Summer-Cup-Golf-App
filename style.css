@@ -141,3 +141,7 @@ input,select{color:#192f3d;accent-color:#203549}
 .course-dialog input[type=number]{width:72px}
 .course-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf3f6;padding:12px}
 .course-dialog h3{margin-top:12px;overflow-wrap:anywhere}
+
+/* Keep long course and season names within the admin dropdowns on narrow screens. */
+#chooseCourse label,#chooseSeason label{grid-template-columns:minmax(0,1fr)}
+#chooseCourse select,#chooseSeason select{min-width:0;width:100%}

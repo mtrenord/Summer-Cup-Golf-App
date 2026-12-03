@@ -146,7 +146,7 @@ The [README](../README.md) links to the maintained guides. The build does not in
 | [`editView`](../app.js#L612) | Render the selected course or season editor and its save and cancel actions. | Shared course and season editor. |
 | [`adminView`](../app.js#L622) | Group administrator controls into disclosures for roster management, course setup, seasons and defaults. | **Admin** menu view. |
 | [`detail`](../app.js#L624) | Group related administrator actions in a native disclosure. | `adminView` form group rendering. |
-| [`logout`](../app.js#L635) | Navigate the top-level window to the platform sign-out route so the Sites session can be cleared. | Profile and inactive confirmation screen sign-out button. |
+| [`logout`](../app.js#L637) | Navigate the top-level window to the platform sign-out route so the Sites session can be cleared. | Profile and inactive confirmation screen sign-out button. |
 
 ### Browser event entry points
 
@@ -155,11 +155,11 @@ The [README](../README.md) links to the maintained guides. The build does not in
 | [`document.addEventListener('keydown'`](../app.js#L121) | Escape closes the navigation disclosure. |
 | [`document.addEventListener('click'`](../app.js#L122) | A click outside closes the disclosure. |
 | [`window.addEventListener('resize'`](../app.js#L543) | Resizes the open History scroll regions. |
-| [`document.addEventListener('submit'`](../app.js#L638) | Dispatches all forms by form ID, converts browser fields to request values and shows validation errors. |
-| [`window.addEventListener('offline'`](../app.js#L683) | Pauses scoring and issues a notification. |
-| [`window.addEventListener('online'`](../app.js#L684) | Reloads state on reconnect. |
-| [`setInterval(`](../app.js#L685) | Polls every 2.5 seconds with visible, loaded state and no write pending. |
-| [`refresh(true).catch`](../app.js#L686) | Starts the initial state load and shows the sign-in view if loading fails before a snapshot exists. |
+| [`document.addEventListener('submit'`](../app.js#L640) | Dispatches all forms by form ID, converts browser fields to request values and shows validation errors. |
+| [`window.addEventListener('offline'`](../app.js#L688) | Pauses scoring and issues a notification. |
+| [`window.addEventListener('online'`](../app.js#L689) | Reloads state on reconnect. |
+| [`setInterval(`](../app.js#L690) | Polls every 2.5 seconds with visible, loaded state and no write pending. |
+| [`refresh(true).catch`](../app.js#L691) | Starts the initial state load and shows the sign-in view if loading fails before a snapshot exists. |
 
 ## Worker
 
