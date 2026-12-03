@@ -1,8 +1,8 @@
 # Summer Cup
 
-Summer Cup is a social golf scoring app. Club members create and join rounds, mark each other’s cards, and track Stableford points. Club administrators maintain the roster, courses, seasons, and registration requests. Visitors can find and request new courses through GolfCourseAPI.
+Summer Cup is a social golf scoring app. Club members create and join rounds, mark each other’s cards, and track Stableford points. Club administrators maintain the roster, courses, seasons, and registration requests. Club administrators can also search for and import courses through GolfCourseAPI.
 
-This public source snapshot represents Summer Cup Sites version **42**. The historical round import is represented by a no-op migration. Use the Sites source and its original migration history for production releases. See [Maintainer operations](docs/operations.md#source-and-live-configuration) for the relationship between the Sites deployment and GitHub source.
+This public source snapshot represents Summer Cup Sites version **45**. The historical round import is represented by a no-op migration. Use the Sites source and its original migration history for production releases. See [Maintainer operations](docs/operations.md#source-and-live-configuration) for the relationship between the Sites deployment and GitHub source.
 
 ## Start here
 
@@ -11,7 +11,7 @@ This public source snapshot represents Summer Cup Sites version **42**. The hist
 | The app from sign-in to scoring, including what each screen does | [Architecture and interface](docs/architecture.md) |
 | How strokes become points and how to mark another player’s card | [Scoring and rounds](docs/scoring.md) |
 | What each request accepts and who can make it | [API and permissions](docs/api.md) |
-| How to find, request, import, link and refresh a GolfCourseAPI tee | [Course integration](docs/golf-course-api.md) |
+| How club administrators find, import, link and refresh a GolfCourseAPI tee | [Course integration](docs/golf-course-api.md) |
 | How records, accounts, migration history and settings are stored | [Database and migrations](docs/data.md) |
 | How to run, test, deploy or troubleshoot the app and registration emails | [Maintainer operations](docs/operations.md) |
 | Where to find a function, state variable, CSS rule or command | [Source reference](docs/source-reference.md) |

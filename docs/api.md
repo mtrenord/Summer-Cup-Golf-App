@@ -7,7 +7,7 @@ The Worker expects identities established by Sites. The platform supplies a site
 | Method and path | Caller | Result and side effects |
 | --- | --- | --- |
 | `GET /`, `GET /app.js`, `GET /course-tools.js`, `GET /style.css` | Anyone who can reach the Site | Embedded assets with their content types, `Cache-Control: no-cache` and `X-Content-Type-Options: nosniff`. The public shell loads before club data. |
-| `GET /course-api`, `POST /course-api` | Public for course lookup and submitting a tee. Active club administrators for moderation and writes. | Searches and requests use the linked provider. Admin commands review or apply local and upstream changes. |
+| `GET /course-api`, `POST /course-api` | Active club administrators. | Looks up courses and tees, previews or applies local imports and refreshes, and supports confirmed upstream writes. |
 | `GET /state` | Authenticated identity | Member snapshot or limited registration status. The request may link an active unlinked roster entry with a matching verified email. The first authorised member read can seed courses. |
 | `POST /action` | Authenticated identity. An active member is required except when registering. | Validates a JSON command, saves it and returns an ID when applicable. |
 | `POST /mcp` | Sites MCP connection. Tool calls require an active club admin. | JSON-RPC discovery, tool schemas and registration email status, claims or delivery acknowledgements. |
@@ -21,9 +21,9 @@ App JSON responses use `Cache-Control: no-store`. Error bodies contain `{error}`
 
 ## Course commands
 
-The `op` query parameter selects the operation. Public GET commands are `access`, `search` with `q`, `details` with `id`, and `nearby` with `latitude` and `longitude`. Public POST `request` takes `providerId` and `teeKey`. It returns `requested`, `already_requested` or `already_imported`.
+The `op` query parameter selects the operation. Admin GET commands are `access`, `search` with `q`, `details` with `id`, and `nearby` with `latitude` and `longitude`. The server returns **403** for a visitor, regular member or inactive administrator.
 
-Admin GET `requests` returns the review queue. Admin POST commands include `preview` and `save` for a local course, `decline` or `approve-existing` for a pending request, and `provider-draft`, `provider-review` and `provider-apply` for upstream writes. Saves validate the local revision and the provider preview. An upstream confirmation is single use, expires after ten minutes, and is tied to the reviewing administrator. Course-specific errors preserve their response status, such as **409** for a stale preview or **429** for a rate limit. [Course integration](golf-course-api.md)
+Admin POST commands include `preview` and `save` for a local course, and `provider-draft`, `provider-review` and `provider-apply` for upstream writes. The retired submission and review commands return **404** for administrators. Saves validate the local revision and the provider preview. An upstream confirmation is single use, expires after ten minutes, and is tied to the reviewing administrator. Course-specific errors preserve their response status, such as **409** for a stale preview or **429** for a rate limit. [Course integration](golf-course-api.md)
 
 ## State response
 

@@ -58,4 +58,4 @@ On the scoring screen, the player picker remains a native select, with the playe
 
 ## Course discovery and administration
 
-The public shell and **Rounds** open the course-search dialog. It calls the Worker’s same-origin course endpoint. The Worker fetches provider results and stores tee requests in D1. **Admin** exposes the queue, direct imports, linking and refresh with side-by-side hole values. Round setup groups linked tees by the provider course and continues to use the local tee ID. [Course integration](golf-course-api.md)
+The **Club administration** screen opens the course-search dialog. The Worker’s same-origin course endpoint checks the active administrator role before fetching provider results. Administrators can import directly, link, and refresh with side-by-side hole values. Round setup groups linked tees by the provider course and continues to use the local tee ID. [Course integration](golf-course-api.md)

@@ -23,7 +23,7 @@ Use Node.js 24 with built-in `node:sqlite`. The package defines three scripts an
 | `npm run build` | Writes `dist/server/index.js`, embeds the browser assets and course seed, and copies the hosting manifest and migration files under `dist/.openai`. |
 | `npm test` | Rebuilds and runs the integration checks using local SQLite and a small browser VM fixture. |
 
-Local data resets when the server stops. The local adapter uses synthetic credentials for the Worker, so keep the preview in a development environment. The test adapter checks role enforcement, card rules and conflicts, signup and linking, course and profile changes, inactive accounts, email queue claims, and mocked GolfCourseAPI requests, refreshes and provider writes. It exercises sampled browser markup and handlers in a VM. Hosted authorization, real device geolocation, scheduled task connectivity and Gmail delivery require their own checks.
+Local data resets when the server stops. The local adapter uses synthetic credentials for the Worker, so keep the preview in a development environment. The test adapter checks role enforcement, card rules and conflicts, signup and linking, course and profile changes, inactive accounts, email queue claims, and mocked GolfCourseAPI search, imports, refreshes and provider writes. It exercises sampled browser markup and handlers in a VM. Hosted authorization, real device geolocation, scheduled task connectivity and Gmail delivery require their own checks.
 
 [Package scripts](../package.json) · [Build](../build.mjs) · [Local adapter](../dev.mjs) · [Integration tests](../verify.mjs)
 
@@ -59,7 +59,7 @@ The code controls the queue, message content and authorization. The schedule and
 | Roster linking, administrator rights or access | `currentPlayer`, `approveRegistration` and the `profile` action in [worker.mjs](../worker.mjs). See [the account lifecycle](data.md#account-lifecycle). |
 | Who gets registration emails | The [0005 trigger](../drizzle/0005_registration_email_alerts.sql) controls which administrators are queued. Use a new migration to change the trigger. `pendingEmailAlerts` rechecks eligibility in [worker.mjs](../worker.mjs). |
 | Registration email text or schedule | `registrationEmailTool` in [worker.mjs](../worker.mjs) builds the subject and body. Adjust the cadence or Gmail workflow in the linked Sites task. Retain a unique subject reference for retries. |
-| GolfCourseAPI course search, moderation and refresh | [Server integration](../golf-courses.mjs) and [browser dialogs](../course-tools.js). See [Course integration](golf-course-api.md). |
+| GolfCourseAPI admin search, import and refresh | [Server integration](../golf-courses.mjs) and [browser dialogs](../course-tools.js). See [Course integration](golf-course-api.md). |
 | Player Help | `helpView` in [app.js](../app.js) contains the in-app guidance. Update the matching section when a visible workflow changes. |
 
 ## Troubleshooting

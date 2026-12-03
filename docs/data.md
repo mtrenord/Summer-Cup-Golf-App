@@ -12,9 +12,9 @@ Production uses the Cloudflare D1 binding `env.DB`. The local development and te
 | `registrations` | Autoincrement `id`, unique `subject`, unique `email`, `name`, `hcp`, `submitted` | Pending requests from a verified ChatGPT identity. The timestamp is Unix seconds. Approval removes the request once a matching player is linked. |
 | `registration_email_alerts` | `registration_id`, `admin_id`, `submitted`, optional `claim`, `claim_until`, `sent` | One row per registration and admin. The combined key prevents duplicates. The admin ID references `players.id`. Registration IDs remain in the email queue after approval removes the original pending request. |
 | `golf_course_catalog` | `provider_id`, JSON `body`, `refreshed` | Normalized shared provider metadata and available tees. Facility coordinates live here. |
-| `golf_course_requests` | Provider ID, tee key, request and resolution status, optional local course ID | Public requests and admin decisions. The partial unique index allows one pending request per provider tee. |
+| `golf_course_requests` | Provider ID, tee key, request and resolution status, optional local course ID | Historical course requests and decisions retained from the previous workflow. |
 | `golf_course_cache` | `key`, JSON `body`, expiry | Cached searches and course details, subscription checks and short-lived provider write previews. |
-| `golf_course_limits` | `scope`, minute bucket, count | Shared visitor and upstream request counters. Visitor IDs are stored as hashes. |
+| `golf_course_limits` | `scope`, minute bucket, count | Shared administrator and upstream request counters. Older visitor counters may be present until cache cleanup. |
 
 The `queue_registration_email_alerts` trigger inserts alert rows for administrators who are active when a registration is inserted. The send task checks the recipient’s current active/admin status and obtains their current roster email when it claims rows. The claim is a temporary random token. `claim_until` and `sent` use Unix seconds.
 

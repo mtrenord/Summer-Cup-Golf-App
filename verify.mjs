@@ -402,7 +402,7 @@ assert.deepEqual((await mark(retry.claim,retry.alerts[0].adminId)).structuredCon
 assert.deepEqual((await mcpTool('owner','registration_email_status')).structuredContent,{pending:0});
 console.log('Passed email queue, administrator-only access, duplicate submissions, exclusive claims and delivery tracking.');
 
-// Use provider fixtures to exercise public requests, controlled imports and explicit upstream confirmations.
+// Use provider fixtures to exercise admin permissions, direct imports and explicit upstream confirmations.
 const golfTestId='7k2m9qb4';
 const golfTestHeaders={'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.org'};
 const golfTestEnv={DB,GOLF_COURSE_API_KEY:'fixture-key'};
@@ -458,13 +458,27 @@ async function golfCall(op,{data,query={},auth,env=golfTestEnv,expect=200}={}){
  return value;
 }
 try{
- assert.deepEqual(await golfCall('access',{env:{DB}}),{configured:false,paid:false});
- await golfCall('search',{query:{q:'Test Links'},env:{DB},expect:503});
- const results=await golfCall('search',{query:{q:'Test Links'}});
+ const member={'oai-authenticated-user-id':'jo','oai-authenticated-user-email':'joseph@example.org'};
+ const inactive={'oai-authenticated-user-id':'email-inactive','oai-authenticated-user-email':'email-inactive@example.org'};
+ const removedOperations=[['request',{}],['requests',undefined],['decline',{}],['approve-existing',{}]];
+ for(const auth of [undefined,member,inactive]){
+  await golfCall('access',{auth,expect:403});
+  await golfCall('search',{auth,query:{q:'Test Links'},expect:403});
+  await golfCall('details',{auth,query:{id:golfTestId},expect:403});
+  await golfCall('nearby',{auth,query:{latitude:-38.15,longitude:144.36},expect:403});
+  await golfCall('preview',{auth,data:{providerId:golfTestId},expect:403});
+  await golfCall('save',{auth,data:{providerId:golfTestId},expect:403});
+  for(const [op,data] of removedOperations)await golfCall(op,{auth,data,expect:403});
+ }
+ assert.equal(providerSearches,0);
+ for(const [op,data] of removedOperations)await golfCall(op,{auth:golfTestHeaders,data,expect:404});
+ assert.deepEqual(await golfCall('access',{auth:golfTestHeaders,env:{DB}}),{configured:false,paid:false});
+ await golfCall('search',{auth:golfTestHeaders,query:{q:'Test Links'},env:{DB},expect:503});
+ const results=await golfCall('search',{auth:golfTestHeaders,query:{q:'Test Links'}});
  assert.equal(results.courses[0].teeCounts.male,1);
- await golfCall('search',{query:{q:'Test Links'}});
+ await golfCall('search',{auth:golfTestHeaders,query:{q:'Test Links'}});
  assert.equal(providerSearches,1);
- const {course:provider}=await golfCall('details',{query:{id:golfTestId}});
+ const {course:provider}=await golfCall('details',{auth:golfTestHeaders,query:{id:golfTestId}});
  const [blue,red]=provider.tees;
  assert.equal(blue.holes[0].metres,370);
  assert.equal(blue.holes[1].metres,366);
@@ -472,21 +486,18 @@ try{
  assert.equal(blue.ratings.front_course_rating,36.4);
  assert.ok(red.issues.includes('Round setup supports 18-hole tees.'));
  const selected={providerId:golfTestId,teeKey:blue.key};
- assert.equal((await golfCall('request',{data:selected})).status,'requested');
- assert.equal((await golfCall('request',{data:selected})).status,'already_requested');
+ // An import succeeds independently of a legacy request for that same tee.
+ const legacy=sql.prepare(`INSERT INTO golf_course_requests(provider_id,tee_key,course_name,tee_name,rating_group,requested)
+  VALUES (?,?,?,?,?,0)`).run(golfTestId,blue.key,'Test Links','Blue','male').lastInsertRowid;
  const nine={providerId:golfTestId,teeKey:red.key};
- assert.equal((await golfCall('request',{data:nine})).status,'requested');
- await golfCall('requests',{expect:403});
- const queue=(await golfCall('requests',{auth:golfTestHeaders})).requests;
- await golfCall('decline',{auth:golfTestHeaders,data:{requestId:queue.find(r=>r.teeKey===red.key).id}});
- const requestId=queue.find(r=>r.teeKey===blue.key).id;
+ const ninePreview=await golfCall('preview',{auth:golfTestHeaders,data:nine});
+ await golfCall('save',{auth:golfTestHeaders,data:{...nine,sourceVersion:ninePreview.sourceVersion},expect:422});
  const preview=await golfCall('preview',{auth:golfTestHeaders,data:selected});
- const submit={...selected,requestId,sourceVersion:preview.sourceVersion,name:preview.name,holes:preview.holes};
- await golfCall('save',{data:submit,expect:403});
+ const submit={...selected,sourceVersion:preview.sourceVersion,name:preview.name,holes:preview.holes};
  await golfCall('save',{auth:golfTestHeaders,data:{...submit,holes:submit.holes.map(h=>({...h,si:1}))},expect:422});
  const imported=(await golfCall('save',{auth:golfTestHeaders,data:submit})).id;
- assert.equal((await golfCall('request',{data:selected})).status,'already_imported');
- assert.equal((await golfCall('requests',{auth:golfTestHeaders})).requests.find(r=>r.id===requestId).status,'approved');
+ assert.deepEqual((await golfCall('details',{auth:golfTestHeaders,query:{id:golfTestId}})).imported,[blue.key]);
+ assert.equal(sql.prepare('SELECT status FROM golf_course_requests WHERE id=?').get(legacy).status,'pending');
  await golfCall('save',{auth:golfTestHeaders,data:submit,expect:409});
  const current=async()=> (await call('owner')).courses.find(c=>c.id===imported);
  const first=await current();
@@ -515,13 +526,13 @@ try{
  assert.equal(live.defaultCourse,imported);
  assert.deepEqual(live.rounds.find(r=>r.id===historicalRound).course.holes,first.holes);
  assert.equal(sql.prepare('SELECT count(*) AS total FROM golf_course_catalog WHERE provider_id=?').get(golfTestId).total,1);
- assert.deepEqual(await golfCall('access'),{configured:true,paid:false});
- await golfCall('nearby',{query:{latitude:-38.15,longitude:144.36},expect:403});
+ assert.deepEqual(await golfCall('access',{auth:golfTestHeaders}),{configured:true,paid:false});
+ await golfCall('nearby',{auth:golfTestHeaders,query:{latitude:-38.15,longitude:144.36},expect:403});
  await golfCall('provider-draft',{auth:golfTestHeaders,data:{operation:'update',courseId:imported},expect:403});
  testPaid=true;
  sql.prepare("DELETE FROM golf_course_cache WHERE key='paid-access'").run();
- assert.deepEqual(await golfCall('access'),{configured:true,paid:true});
- assert.equal((await golfCall('nearby',{query:{latitude:-38.15,longitude:144.36}})).courses[0].distance,2.1);
+ assert.deepEqual(await golfCall('access',{auth:golfTestHeaders}),{configured:true,paid:true});
+ assert.equal((await golfCall('nearby',{auth:golfTestHeaders,query:{latitude:-38.15,longitude:144.36}})).courses[0].distance,2.1);
  const payload={course_name:'Test updated upstream'};
  const writeReview=await golfCall('provider-review',{auth:golfTestHeaders,data:{operation:'update',courseId:imported,payload}});
  assert.deepEqual(writeReview.payload,payload);
@@ -542,4 +553,4 @@ try{
 }finally{
  globalThis.fetch=originalGolfFetch;
 }
-console.log('Passed GolfCourseAPI search, cache, requests, duplicate checks, tee validation, import, refresh, account tiers and one-time provider confirmations.');
+console.log('Passed admin-only GolfCourseAPI access, retired request routes, search cache, tee validation, direct import, refresh and provider confirmations.');

@@ -1,5 +1,5 @@
 // GolfCourseAPI integration. The Worker calls this module with D1 and server secrets.
-// Public lookups and requests use the same-origin endpoint. Only admins can commit changes.
+// The same-origin endpoint authorizes active club administrators for lookups and writes.
 const golfOrigin='https://api.golfcourseapi.com';
 const golfIdPattern=/^[0-9abcdefghjkmnpqrstvwxyz]{8}$/;
 const golfGroups=['male','female'];
@@ -99,12 +99,6 @@ async function golfBudget(db,scope,maximum){
   WHERE bucket<>excluded.bucket OR count<? RETURNING count`).bind(scope,bucket,maximum).first();
  if(!result)throw golfFailure(429,'Too many course requests. Try again in a minute.');
 }
-async function golfPublicBudget(db,request){
- const identity=request.headers.get('oai-authenticated-user-id')||request.headers.get('cf-connecting-ip')||'anonymous';
- const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity));
- const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
- await golfBudget(db,'visitor:'+hash,30);
-}
 function golfKey(env){
  const key=env.GOLF_COURSE_API_KEY?.trim();
  if(!key)throw golfFailure(503,'GolfCourseAPI is not configured. Ask a club administrator to connect it.');
@@ -197,37 +191,6 @@ async function golfImported(db,id,key){
  return db.prepare(`SELECT id,json_extract(body,'$.name') AS name FROM records
   WHERE kind='course' AND json_extract(body,'$.provider.id')=? AND json_extract(body,'$.provider.teeKey')=?`).bind(id,key).first();
 }
-async function golfRequest(env,data){
- const course=await golfDetail(env,golfId(data.providerId));
- const tee=golfFindTee(course,data.teeKey);
- const existing=await golfImported(env.DB,course.id,tee.key);
- if(existing)return {status:'already_imported',courseId:existing.id};
- const requested=golfClock();
- const result=await env.DB.prepare(`INSERT OR IGNORE INTO golf_course_requests
-  (provider_id,tee_key,course_name,tee_name,rating_group,requested)
-  SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM records WHERE kind='course'
-    AND json_extract(body,'$.provider.id')=? AND json_extract(body,'$.provider.teeKey')=?)`)
-  .bind(course.id,tee.key,course.courseName||course.clubName,tee.name,tee.group,requested,course.id,tee.key).run();
- if(result.meta.changes)return {status:'requested'};
- const saved=await golfImported(env.DB,course.id,tee.key);
- return saved?{status:'already_imported',courseId:saved.id}:{status:'already_requested'};
-}
-async function golfQueue(db){
- const {results}=await db.prepare(`SELECT id,provider_id AS providerId,tee_key AS teeKey,course_name AS courseName,
-  tee_name AS teeName,rating_group AS ratingGroup,requested,status,course_id AS courseId
-  FROM golf_course_requests ORDER BY status='pending' DESC,id DESC LIMIT 100`).all();
- return {requests:results};
-}
-async function golfResolve(db,id,me,courseId=null){
- const result=await db.prepare(`UPDATE golf_course_requests SET status=?,resolved=?,resolved_by=?,course_id=?
-  WHERE id=? AND status='pending' AND (? IS NULL OR EXISTS (
-   SELECT 1 FROM records WHERE id=? AND kind='course'
-   AND json_extract(body,'$.provider.id')=golf_course_requests.provider_id
-   AND json_extract(body,'$.provider.teeKey')=golf_course_requests.tee_key))`)
-  .bind(courseId===null?'declined':'approved',golfClock(),me.id,courseId,integer(id,1,Number.MAX_SAFE_INTEGER),courseId,courseId).run();
- if(!result.meta.changes)throw golfFailure(409,'This request changed. Reopen the review queue.');
- return {saved:true};
-}
 function golfBaseline(tee){
  return Array.from({length:18},(_,i)=>{
   const source=tee.holes[i];
@@ -280,7 +243,7 @@ async function golfVersion(value){
  const digest=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
 }
-async function golfSave(env,me,data){
+async function golfSave(env,data){
  const db=env.DB;
  const {course,tee,local,existing}=await golfPreview(env,data);
  if(local&&local.revision!==data.revision)throw golfFailure(409,'This course changed. Reopen the preview.');
@@ -293,22 +256,18 @@ async function golfSave(env,me,data){
   provider:{id:course.id,clubName:course.clubName,courseName:course.courseName,teeKey:tee.key,group:tee.group,teeName:tee.name,refreshedAt:now,baseline:golfBaseline(tee)},
   tee:ratings
  };
- const args=data.requestId==null?[]:[integer(data.requestId,1,Number.MAX_SAFE_INTEGER),course.id,tee.key];
- const pending=args.length?' AND EXISTS (SELECT 1 FROM golf_course_requests WHERE id=? AND provider_id=? AND tee_key=? AND status=\'pending\')':'';
  const write=local
-  ?db.prepare(`UPDATE OR IGNORE records SET body=?,revision=revision+1 WHERE id=? AND kind='course' AND revision=?${pending} RETURNING id`)
-   .bind(JSON.stringify(body),local.id,data.revision,...args)
-  :db.prepare(`INSERT OR IGNORE INTO records(kind,body) SELECT 'course',? WHERE 1=1${pending} RETURNING id`)
-   .bind(JSON.stringify(body),...args);
+  ?db.prepare(`UPDATE OR IGNORE records SET body=?,revision=revision+1
+     WHERE id=? AND kind='course' AND revision=? RETURNING id`)
+   .bind(JSON.stringify(body),local.id,data.revision)
+  :db.prepare("INSERT OR IGNORE INTO records(kind,body) VALUES('course',?) RETURNING id")
+   .bind(JSON.stringify(body));
  const [saved]=await db.batch([
   write,
   db.prepare(`INSERT INTO golf_course_catalog(provider_id,body,refreshed) SELECT ?,?,? WHERE changes()=1
-   ON CONFLICT(provider_id) DO UPDATE SET body=excluded.body,refreshed=excluded.refreshed`).bind(course.id,JSON.stringify(course),now),
-  db.prepare(`UPDATE golf_course_requests SET status='approved',resolved=?,resolved_by=?,course_id=
-   (SELECT id FROM records WHERE kind='course' AND json_extract(body,'$.provider.id')=? AND json_extract(body,'$.provider.teeKey')=?)
-   WHERE provider_id=? AND tee_key=? AND status='pending' AND changes()=1`).bind(now,me.id,course.id,tee.key,course.id,tee.key)
+   ON CONFLICT(provider_id) DO UPDATE SET body=excluded.body,refreshed=excluded.refreshed`).bind(course.id,JSON.stringify(course),now)
  ]);
- if(!saved.results.length)throw golfFailure(409,'This course or request changed. Open a new preview and try again.');
+ if(!saved.results.length)throw golfFailure(409,'This course changed. Open a new preview and try again.');
  return {id:saved.results[0].id};
 }
 
@@ -447,12 +406,9 @@ async function golfAdmin(db,request){
 async function golfRoute(request,env){
  try{
   const url=new URL(request.url),op=url.searchParams.get('op');
+  const me=await golfAdmin(env.DB,request);
   if(request.method==='GET'){
-   if(op==='requests'){
-    await golfAdmin(env.DB,request);
-    return response(await golfQueue(env.DB));
-   }
-   await golfPublicBudget(env.DB,request);
+   await golfBudget(env.DB,'admin:'+me.id,30);
    if(op==='access')return response({configured:Boolean(env.GOLF_COURSE_API_KEY?.trim()),paid:await golfPaid(env).catch(()=>false)});
    if(op==='search')return response(await golfSearch(env,url.searchParams.get('q')));
    if(op==='nearby')return response(await golfNearby(env,url.searchParams));
@@ -469,24 +425,17 @@ async function golfRoute(request,env){
    const body=await request.text();
    if(body.length>=160000)throw golfFailure(413,'This course request is too large.');
    const data=JSON.parse(body);
-   if(op==='request'){
-    await golfPublicBudget(env.DB,request);
-    return response(await golfRequest(env,data));
-   }
-   const me=await golfAdmin(env.DB,request);
-   if(op==='decline')return response(await golfResolve(env.DB,data.requestId,me));
-   if(op==='approve-existing')return response(await golfResolve(env.DB,data.requestId,me,integer(data.courseId,1,Number.MAX_SAFE_INTEGER)));
    if(op==='preview'){
     const preview=await golfPreview(env,data);
     return response({...preview,sourceVersion:await golfVersion(preview.course)});
    }
-   if(op==='save')return response(await golfSave(env,me,data));
+   if(op==='save')return response(await golfSave(env,data));
    if(op==='provider-draft')return response(await golfProviderDraft(env,data));
    if(op==='provider-review')return response(await golfProviderReview(env,me,data));
    if(op==='provider-apply')return response(await golfProviderApply(env,me,data));
   }
   return response({error:'Course operation not found.'},404);
  }catch(error){
-  return response({error:error.message?.includes('D1_')?'Course data is temporarily unavailable.':error.message||'Course request failed.'},error.status??400);
+  return response({error:error.message?.includes('D1_')?'Course data is temporarily unavailable.':error.message||'Course operation failed.'},error.status??400);
  }
 }
