@@ -401,3 +401,145 @@ assert.notEqual(retry.claim,batch.claim);
 assert.deepEqual((await mark(retry.claim,retry.alerts[0].adminId)).structuredContent,{sent:true});
 assert.deepEqual((await mcpTool('owner','registration_email_status')).structuredContent,{pending:0});
 console.log('Passed email queue, administrator-only access, duplicate submissions, exclusive claims and delivery tracking.');
+
+// Use provider fixtures to exercise public requests, controlled imports and explicit upstream confirmations.
+const golfTestId='7k2m9qb4';
+const golfTestHeaders={'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.org'};
+const golfTestEnv={DB,GOLF_COURSE_API_KEY:'fixture-key'};
+const golfTestCourse={
+ id:golfTestId,club_name:'Test Golf Club',course_name:'Test Links',location:{city:'Geelong',country:'Australia',latitude:-38.15,longitude:144.36},
+ tees:{
+  male:[{tee_name:'Blue',number_of_holes:18,course_rating:72.3,slope_rating:125,bogey_rating:94,front_course_rating:36.4,
+   holes:Array.from({length:18},(_,i)=>({par:4,handicap:i+1,yardage:400,...(i===0?{meters:370}:{})}))}],
+  female:[{tee_name:'Red',number_of_holes:9,holes:Array.from({length:9},(_,i)=>({par:4,handicap:i+1,yardage:300}))}]
+ }
+};
+let testPaid=false,providerSearches=0,patchWrites=0,createWrites=0,conflictPatch=true;
+const originalGolfFetch=globalThis.fetch;
+globalThis.fetch=async (url,init={})=>{
+ const path=new URL(url);
+ assert.equal(path.origin,'https://api.golfcourseapi.com');
+ assert.equal(init.headers.Authorization,'Bearer fixture-key');
+ if(path.pathname==='/v1/search'){
+  providerSearches++;
+  assert.equal(path.searchParams.get('search_query'),'Test Links');
+  return Response.json({courses:[{...golfTestCourse,tees:{male:1,female:1}}]});
+ }
+ if(path.pathname==='/v1/proximity'){
+  assert.equal(path.searchParams.get('unit'),'km');
+  if(!testPaid)return Response.json({error:'upgrade'},{status:403});
+  return Response.json({courses:[{...golfTestCourse,tees:{male:1,female:1},distance:2.1}]});
+ }
+ if(path.pathname==='/v1/courses/'+golfTestId){
+  if(init.method==='PATCH'){
+   patchWrites++;
+   assert.equal(JSON.parse(init.body).course_name,'Test updated upstream');
+   if(conflictPatch){conflictPatch=false;golfTestCourse.club_name='Updated fixture club';return Response.json({error:'edit conflict'},{status:409});}
+   golfTestCourse.course_name='Test updated upstream';
+   return Response.json({course:golfTestCourse});
+  }
+  return Response.json({course:golfTestCourse});
+ }
+ if(path.pathname==='/v1/courses'&&init.method==='POST'){
+  createWrites++;
+  assert.equal(JSON.parse(init.body).tees.male.length,1);
+  return Response.json({course:{...golfTestCourse,id:'8k2m9qb4'}},{status:201});
+ }
+ throw Error('Unexpected fixture request.');
+};
+// Invoke the real Worker boundary with signed-in fixture headers only when needed.
+async function golfCall(op,{data,query={},auth,env=golfTestEnv,expect=200}={}){
+ const req=new Request('https://club.test/course-api?'+new URLSearchParams({op,...query}),{
+  method:data===undefined?'GET':'POST',headers:{...auth,...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data)
+ });
+ const res=await worker.fetch(req,env);
+ const value=await res.json();
+ assert.equal(res.status,expect,op+': '+JSON.stringify(value));
+ return value;
+}
+try{
+ assert.deepEqual(await golfCall('access',{env:{DB}}),{configured:false,paid:false});
+ await golfCall('search',{query:{q:'Test Links'},env:{DB},expect:503});
+ const results=await golfCall('search',{query:{q:'Test Links'}});
+ assert.equal(results.courses[0].teeCounts.male,1);
+ await golfCall('search',{query:{q:'Test Links'}});
+ assert.equal(providerSearches,1);
+ const {course:provider}=await golfCall('details',{query:{id:golfTestId}});
+ const [blue,red]=provider.tees;
+ assert.equal(blue.holes[0].metres,370);
+ assert.equal(blue.holes[1].metres,366);
+ assert.equal(blue.holes[1].yardage,400);
+ assert.equal(blue.ratings.front_course_rating,36.4);
+ assert.ok(red.issues.includes('Round setup supports 18-hole tees.'));
+ const selected={providerId:golfTestId,teeKey:blue.key};
+ assert.equal((await golfCall('request',{data:selected})).status,'requested');
+ assert.equal((await golfCall('request',{data:selected})).status,'already_requested');
+ const nine={providerId:golfTestId,teeKey:red.key};
+ assert.equal((await golfCall('request',{data:nine})).status,'requested');
+ await golfCall('requests',{expect:403});
+ const queue=(await golfCall('requests',{auth:golfTestHeaders})).requests;
+ await golfCall('decline',{auth:golfTestHeaders,data:{requestId:queue.find(r=>r.teeKey===red.key).id}});
+ const requestId=queue.find(r=>r.teeKey===blue.key).id;
+ const preview=await golfCall('preview',{auth:golfTestHeaders,data:selected});
+ const submit={...selected,requestId,sourceVersion:preview.sourceVersion,name:preview.name,holes:preview.holes};
+ await golfCall('save',{data:submit,expect:403});
+ await golfCall('save',{auth:golfTestHeaders,data:{...submit,holes:submit.holes.map(h=>({...h,si:1}))},expect:422});
+ const imported=(await golfCall('save',{auth:golfTestHeaders,data:submit})).id;
+ assert.equal((await golfCall('request',{data:selected})).status,'already_imported');
+ assert.equal((await golfCall('requests',{auth:golfTestHeaders})).requests.find(r=>r.id===requestId).status,'approved');
+ await golfCall('save',{auth:golfTestHeaders,data:submit,expect:409});
+ const current=async()=> (await call('owner')).courses.find(c=>c.id===imported);
+ const first=await current();
+ const {id:historicalRound}=await call('owner',{action:'round',course:imported,season,start:1,players:[{id:owner,hcp:0}]});
+ const edited=first.holes.map((h,i)=>i===0?{...h,par:5,latitude:-38.16,longitude:144.367}:h);
+ await call('owner',{action:'course',id:imported,revision:first.revision,name:first.name,holes:edited});
+ assert.equal((await current()).provider.id,golfTestId);
+ await call('owner',{action:'defaultCourse',id:imported,expectedDefault:resultState.defaultCourse??null});
+ golfTestCourse.tees.male[0].holes[0].par=3;
+ golfTestCourse.tees.male[0].holes[1].yardage=420;
+ golfTestCourse.tees.male[0].holes[2].handicap=2;
+ const refreshApi=await golfCall('preview',{auth:golfTestHeaders,data:{courseId:imported}});
+ assert.ok(refreshApi.tee.issues.some(i=>i.includes('repeated')));
+ assert.equal(refreshApi.holes[0].par,5);
+ assert.equal(refreshApi.holes[1].metres,384);
+ const refreshSave={...selected,courseId:imported,revision:refreshApi.local.revision,name:first.name,sourceVersion:refreshApi.sourceVersion,holes:refreshApi.holes};
+ await golfCall('save',{auth:golfTestHeaders,data:refreshSave,expect:422});
+ refreshSave.holes[2].si=3;
+ assert.equal((await golfCall('save',{auth:golfTestHeaders,data:refreshSave})).id,imported);
+ const saved=await current();
+ assert.equal(saved.holes[0].latitude,-38.16);
+ assert.equal(saved.holes[0].longitude,144.367);
+ assert.equal(saved.holes[0].par,5);
+ assert.equal(saved.holes[1].metres,384);
+ const live=await call('owner');
+ assert.equal(live.defaultCourse,imported);
+ assert.deepEqual(live.rounds.find(r=>r.id===historicalRound).course.holes,first.holes);
+ assert.equal(sql.prepare('SELECT count(*) AS total FROM golf_course_catalog WHERE provider_id=?').get(golfTestId).total,1);
+ assert.deepEqual(await golfCall('access'),{configured:true,paid:false});
+ await golfCall('nearby',{query:{latitude:-38.15,longitude:144.36},expect:403});
+ await golfCall('provider-draft',{auth:golfTestHeaders,data:{operation:'update',courseId:imported},expect:403});
+ testPaid=true;
+ sql.prepare("DELETE FROM golf_course_cache WHERE key='paid-access'").run();
+ assert.deepEqual(await golfCall('access'),{configured:true,paid:true});
+ assert.equal((await golfCall('nearby',{query:{latitude:-38.15,longitude:144.36}})).courses[0].distance,2.1);
+ const payload={course_name:'Test updated upstream'};
+ const writeReview=await golfCall('provider-review',{auth:golfTestHeaders,data:{operation:'update',courseId:imported,payload}});
+ assert.deepEqual(writeReview.payload,payload);
+ assert.equal(patchWrites,0);
+ await golfCall('provider-apply',{data:{token:writeReview.token},expect:403});
+ const conflict=await golfCall('provider-apply',{auth:golfTestHeaders,data:{token:writeReview.token}});
+ assert.equal(conflict.conflict,true);
+ assert.equal(conflict.review.before.club_name,'Updated fixture club');
+ assert.equal(patchWrites,1);
+ await golfCall('provider-apply',{auth:golfTestHeaders,data:{token:writeReview.token},expect:409});
+ assert.ok((await golfCall('provider-apply',{auth:golfTestHeaders,data:{token:conflict.review.token}})).saved);
+ assert.equal(patchWrites,2);
+ const draft=await golfCall('provider-draft',{auth:golfTestHeaders,data:{operation:'create',courseId:course}});
+ assert.equal(draft.payload.tees.male[0].holes.length,18);
+ const createReview=await golfCall('provider-review',{auth:golfTestHeaders,data:{operation:'create',courseId:course,payload:draft.payload}});
+ assert.equal((await golfCall('provider-apply',{auth:golfTestHeaders,data:{token:createReview.token}})).providerId,'8k2m9qb4');
+ assert.equal(createWrites,1);
+}finally{
+ globalThis.fetch=originalGolfFetch;
+}
+console.log('Passed GolfCourseAPI search, cache, requests, duplicate checks, tee validation, import, refresh, account tiers and one-time provider confirmations.');

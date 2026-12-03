@@ -2,14 +2,15 @@
 
 ## Source and live configuration
 
-| Item | Verified during documentation |
+| Item | Maintainer reference |
 | --- | --- |
-| Production | Sites version **40** deployed successfully from `8adbd55876ab2a6d12793ff791a1d868c91720ff`. [Live Summer Cup](https://social-golf-club-scorecards.stripyroadrunner256.chatgpt.site) |
-| GitHub | The previous `main` revision, `21e639ec565cb190d2e868d36591dfa80503d25c`, included the scorecard player picker. The version 40 public snapshot includes the newer scoring controls, live distance, dismissible notices, player administration, the Gmail queue, and the locked-novelty overlay. [Previous GitHub revision](https://github.com/mtrenord/Summer-Cup-Golf-App/tree/21e639ec565cb190d2e868d36591dfa80503d25c) |
-| D1 | The live `DB` binding reports the five application tables listed in [Database and migrations](data.md#tables-and-relationships). |
-| Email | The linked **Email Summer Cup admins about registrations** task is enabled and runs hourly in the Australia/Sydney timezone. An authenticated queue read returned zero pending alerts. The latest recorded run was marked complete with delivery reported as unknown. No live email was sent to verify this documentation. |
+| Sites | Check the currently deployed source revision and release status before each publish. [Live Summer Cup](https://social-golf-club-scorecards.stripyroadrunner256.chatgpt.site) |
+| GitHub | The public `main` branch carries the application source and maintainer guides. Sites has its own source history and production data migrations. [GitHub main](https://github.com/mtrenord/Summer-Cup-Golf-App/tree/main) |
+| D1 | The Site’s `DB` binding persists application data across deployments. [Database and migrations](data.md) |
+| Course integration | Configure `GOLF_COURSE_API_KEY` in Sites runtime secrets. [Course integration](golf-course-api.md#configure-verify-and-troubleshoot) |
+| Email | The linked **Email Summer Cup admins about registrations** task runs hourly in the Australia/Sydney timezone. Its configuration and Gmail connection are managed in Sites. |
 
-Check the currently deployed version and source before starting a release. GitHub and Sites use separate source histories. Follow the source and migration state of the actual live Site when preparing a production change.
+Follow the source and migration state of the live Site when preparing a production change.
 
 ## Local development and tests
 
@@ -22,7 +23,7 @@ Use Node.js 24 with built-in `node:sqlite`. The package defines three scripts an
 | `npm run build` | Writes `dist/server/index.js`, embeds the browser assets and course seed, and copies the hosting manifest and migration files under `dist/.openai`. |
 | `npm test` | Rebuilds and runs the integration checks using local SQLite and a small browser VM fixture. |
 
-Local data resets when the server stops. The local adapter uses synthetic credentials for the Worker, so keep the preview in a development environment. The test adapter checks role enforcement, card rules and conflicts, signup and linking, course and profile changes, inactive accounts, and email queue claims. It exercises sampled browser markup and handlers in a VM. Hosted authorization, real device geolocation, scheduled task connectivity and Gmail delivery require their own checks.
+Local data resets when the server stops. The local adapter uses synthetic credentials for the Worker, so keep the preview in a development environment. The test adapter checks role enforcement, card rules and conflicts, signup and linking, course and profile changes, inactive accounts, email queue claims, and mocked GolfCourseAPI requests, refreshes and provider writes. It exercises sampled browser markup and handlers in a VM. Hosted authorization, real device geolocation, scheduled task connectivity and Gmail delivery require their own checks.
 
 [Package scripts](../package.json) · [Build](../build.mjs) · [Local adapter](../dev.mjs) · [Integration tests](../verify.mjs)
 
@@ -58,6 +59,7 @@ The code controls the queue, message content and authorization. The schedule and
 | Roster linking, administrator rights or access | `currentPlayer`, `approveRegistration` and the `profile` action in [worker.mjs](../worker.mjs). See [the account lifecycle](data.md#account-lifecycle). |
 | Who gets registration emails | The [0005 trigger](../drizzle/0005_registration_email_alerts.sql) controls which administrators are queued. Use a new migration to change the trigger. `pendingEmailAlerts` rechecks eligibility in [worker.mjs](../worker.mjs). |
 | Registration email text or schedule | `registrationEmailTool` in [worker.mjs](../worker.mjs) builds the subject and body. Adjust the cadence or Gmail workflow in the linked Sites task. Retain a unique subject reference for retries. |
+| GolfCourseAPI course search, moderation and refresh | [Server integration](../golf-courses.mjs) and [browser dialogs](../course-tools.js). See [Course integration](golf-course-api.md). |
 | Player Help | `helpView` in [app.js](../app.js) contains the in-app guidance. Update the matching section when a visible workflow changes. |
 
 ## Troubleshooting

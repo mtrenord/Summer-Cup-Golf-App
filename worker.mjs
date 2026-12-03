@@ -208,7 +208,17 @@ async function action(db,me,d){
    return {...base,latitude:h.latitude,longitude:h.longitude};
   });
   check(new Set(holes.map(h=>h.si)).size===18,'Use each stroke index once.');
+  const old=d.id===undefined?null:await getRecord(db,'course',d.id);
   const course={name:label(d.name),holes};
+  if(old?.provider){
+   course.provider=old.provider;
+   course.tee=old.tee;
+   holes.forEach((h,i)=>{
+    const {yardage,providerMetres}=old.holes[i]??{};
+    if(yardage!=null)h.yardage=yardage;
+    if(providerMetres!=null)h.providerMetres=providerMetres;
+   });
+  }
   if(d.makeDefault===undefined)return saveClubRecord(db,d,course);
   // When the edit also changes the default, guard both writes with the previous default and record revision.
   const guard="(SELECT value FROM settings WHERE k='course') IS ?";
@@ -344,6 +354,7 @@ export default {async fetch(request,env){
  }
  try{
   const db=env.DB,subject=request.headers.get('oai-authenticated-user-id'),email=request.headers.get('oai-authenticated-user-email')?.trim().toLowerCase();
+  if(path==='/course-api')return await golfRoute(request,env);
   if(path==='/mcp'&&request.method==='POST')return await registrationEmailMcp(request,db);
   if(!subject||!email)return response({error:'Sign in to continue.'},401);
   const me=await currentPlayer(db,subject,email);

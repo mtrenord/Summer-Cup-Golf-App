@@ -129,3 +129,15 @@ input,select{color:#192f3d;accent-color:#203549}
 .player-status-value{margin-inline-start:auto;font-weight:600}
 .player-status input:checked~.player-status-value span:last-child,
 .player-status input:not(:checked)~.player-status-value span:first-child{display:none}
+
+/* Public course discovery and admin review share one keyboard-accessible dialog. */
+.course-dialog{width:min(94vw,780px);max-height:90vh;color:#192f3d;border:1px solid #d5dfe5;border-radius:14px;padding:clamp(12px,3vw,24px)}
+.course-dialog::backdrop{background:#182c3dbb}
+.course-dialog-head{display:flex;align-items:start;justify-content:space-between;gap:12px}
+.course-dialog-status:empty{display:none}
+.course-dialog-status{font-weight:650}
+.course-dialog form{max-width:none}
+.course-dialog textarea{width:100%;min-width:0;font:14px/1.4 monospace;padding:10px}
+.course-dialog input[type=number]{width:72px}
+.course-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf3f6;padding:12px}
+.course-dialog h3{margin-top:12px;overflow-wrap:anywhere}

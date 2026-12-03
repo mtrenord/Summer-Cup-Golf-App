@@ -55,3 +55,7 @@ The server rules for these actions are listed in [API and permissions](api.md).
 `send` permits one write at a time. A successful write triggers a forced state refresh. A rejected write shows the error and reloads authoritative values. If the connection fails, `offline` pauses score actions. Reconnect refreshes the saved card before enabling scoring again.
 
 On the scoring screen, the player picker remains a native select, with the player name and chevron rendered over it. A selected novelty exposes `aria-pressed`. A used novelty keeps its label and corner lock. Its contextual description identifies the usage limit. It opens a dialog rather than changing the score. **Go to hole** updates only the selected hole. **Close** and **Escape** return focus to the locked control. Closing the location modal clears its watch. An inactive state transition also closes an open modal and replaces the club views.
+
+## Course discovery and administration
+
+The public shell and **Rounds** open the course-search dialog. It calls the Worker’s same-origin course endpoint. The Worker fetches provider results and stores tee requests in D1. **Admin** exposes the queue, direct imports, linking and refresh with side-by-side hole values. Round setup groups linked tees by the provider course and continues to use the local tee ID. [Course integration](golf-course-api.md)

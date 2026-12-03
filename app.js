@@ -59,23 +59,23 @@ async function api(path,body){
 function loginView(){
  $('menu').hidden=true; $('menu').open=false;
  $('who').textContent='';$('nav').innerHTML='';
- $('app').innerHTML='<h1>Club sign in</h1>'+section('Player access','<p>Sign in to access your player profile or request club registration.</p><a href="/signin-with-chatgpt?return_to=%2F" target="_top">Sign in with ChatGPT</a>');
+ $('app').innerHTML='<h1>Club sign in</h1>'+section('Player access','<p>Sign in to access your player profile or request club registration.</p><a href="/signin-with-chatgpt?return_to=%2F" target="_top">Sign in with ChatGPT</a>')+button('Request a course','openCourseTools()');
 }
 // Render the inactive, pending, dismissed, or new-registration screen for a non-member state response.
 function registrationView(){
  $('menu').hidden=true;$('menu').open=false;$('nav').innerHTML='';$('who').textContent='';
  if(state.registration==='inactive')return '<h1>Player account inactive</h1>'+section('Player access',
-  '<p>Ask a club administrator to reactivate your account.</p>'+button('Sign out','logout()'));
+  '<p>Ask a club administrator to reactivate your account.</p>'+button('Sign out','logout()'))+button('Request a course','openCourseTools()');
  const email=esc(state.email);
  const registerButton=button('Register now',"go('Register')");
- if(state.registration==='pending')return '<h1>Registration pending approval</h1>'+section('Request received',`<p>A club administrator will review your request for ${email}. Once approved, open or refresh the app to see your rounds.</p>`);
+ if(state.registration==='pending')return '<h1>Registration pending approval</h1>'+section('Request received',`<p>A club administrator will review your request for ${email}. Once approved, open or refresh the app to see your rounds.</p>`)+button('Request a course','openCourseTools()');
  if(page==='Register')return '<h1>Player registration</h1>'+section('Your details',form('register',
   '<label>ChatGPT email<input type="email" readonly value="'+email+'"></label>'+
   input('Display name','name','text','','maxlength="120"')+input('Social playing handicap','hcp','number','','min="-18" max="54" step="1"'),
-  'Submit registration request'))+button('Cancel',"go('Rounds')");
- if(page==='Registration dismissed')return '<h1>Summer Cup</h1>'+section('Player access','<p>You can request registration whenever you’re ready.</p>'+registerButton);
+  'Submit registration request'))+button('Cancel',"go('Rounds')")+button('Request a course','openCourseTools()');
+ if(page==='Registration dismissed')return '<h1>Summer Cup</h1>'+section('Player access','<p>You can request registration whenever you’re ready.</p>'+registerButton)+button('Request a course','openCourseTools()');
  return '<h1>Would you like to register for the Summer Cup?</h1>'+section('Player access',`<p>You’re signed in as ${email}, but you’re not registered as a Summer Cup player. Would you like to enter your details and request access? A club administrator will review your request.</p>`+
-  '<div class="row">'+registerButton+button('Not now',"go('Registration dismissed')")+'</div>');
+  '<div class="row">'+registerButton+button('Not now',"go('Registration dismissed')")+'</div>')+button('Request a course','openCourseTools()');
 }
 // List pending requests for club administrators and route approvals through the normal save flow.
 function registrationsView(){
@@ -173,6 +173,8 @@ function draw(){
   historyPanels.set(panel.id,{open:panel.open,top:list.scrollTop,left:list.scrollLeft});
  }
  $('app').innerHTML=views[page]();
+ if(page==='Edit record'&&editing?.kind==='course'&&typeof showCourseProviderActions==='function')
+  showCourseProviderActions(editing.record.id,Boolean(editing.record.provider));
  if(page==='History')sizeHistoryLists();
  if(page==='History')for(const [id,saved] of historyPanels){
   const list=$(id)?.querySelector('.history-list');
@@ -209,6 +211,7 @@ function helpView(){
    <p>The leaderboard below <b>Active rounds</b> shows the default season. Select <b>View full standings</b> for details or open <b>☰ → Season</b> to choose another season.</p>
    <p><b>☰ → Season</b> ranks players by points per scored hole across their finished cards. For example, 12 points across 6 scored holes gives 2.00 points per hole. A zero-point hole counts in the six. The eligibility rule above the table tells you how many qualifying rounds you need and the minimum holes per qualifying round.</p>
    <p>Under <b>☰ → History</b>, open <b>My finished rounds</b> to see your own finished cards, or <b>Final round leaderboards</b> to see closed rounds.</p>`),
+  topic('Request a course', `<p>Choose <b>Request a course</b> to search by club or course name. Open a result, check the tee and hole data, then choose <b>Request this tee</b>. A club administrator reviews the request.</p>`),
   topic('Dismiss messages', `<p>Tap <b>×</b> beside a message to dismiss it and stay on the same screen. You can also focus <b>Dismiss message</b> with the keyboard and press <b>Enter</b> or <b>Space</b>. If the app is offline, scoring resumes when it reconnects and loads the latest saved scores.</p>`)
  ];
  const adminHelp=admin()? '<h2>Club administration</h2>'+
@@ -216,6 +219,8 @@ function helpView(){
    <p>To revise a course, open <b>Edit a course</b>, choose the course, make your changes and tap <b>Save changes</b>. Existing scorecards keep the par and stroke index from when the round was created. Live distance uses the current green coordinates.</p>
    <p>To set the starting course for everyone, open <b>☰ → Admin → Default course</b>, choose the course and tee colour, then tap <b>Save default</b>. You can also tick <b>Set as default course</b> when creating or editing a course. Confirm the change if another course is currently the default. To clear the default, edit the current default course and untick the box. Cancelling the confirmation keeps your form open.</p>
    <p>Under <b>Create season</b>, set the qualifying round and hole requirements. <b>Edit a season</b> updates eligibility for finished cards in that season. To preselect a season for new rounds, open <b>Default season</b>, choose it and tap <b>Save default</b>.</p>`)+
+  topic('Review and refresh GolfCourseAPI courses', `<p>Open <b>Admin → Course requests</b> to review, approve or decline a request. Use <b>Search and import courses</b> to import directly. Review par, stroke index and metres before saving a tee. Open an existing course to link it or use <b>Refresh from GolfCourseAPI</b>. The preview lets you keep local values and preserves green coordinates and existing scorecards.</p>
+   <p>With Pro or Enterprise you can find courses nearby and authorise separate changes to GolfCourseAPI. Review the exact provider request before sending, especially when replacing an entire tee set.</p>`)+
   topic('Register players and grant admin access', `<p>Open <b>☰ → Admin → Pending registrations</b> to review a request. Check the name, email and handicap, then select <b>Approve</b> to grant player access. A matching unlinked player profile keeps its existing details and cards.</p><p>To register someone directly, open <b>☰ → Admin → Create player</b>. Enter the player’s display name, ChatGPT sign-in email and social handicap.</p>
    <p>For an existing player, choose <b>Update player profile</b>, select the player and tap <b>Edit profile</b>. Update their name, email address or handicap. Use <b>Active player</b> to control app access and availability for new rounds. Existing scorecards and history are kept. If the player already has a linked ChatGPT account, changing their email address keeps that account linked. To give them club administration rights, tick <b>Grant club administrator access</b> and tap <b>Save profile</b>.</p>`)+
   topic('Manage round participation', `<p>On the round leaderboard, expand <b>Manage participation</b>. Admins and the round creator can mark an active player with no scores as a <b>No-show</b> or withdraw an active player. Review the player’s name before confirming. The leaderboard becomes final when every card is finished, withdrawn or marked as a no-show.</p>`):'';
@@ -225,7 +230,7 @@ function helpView(){
 function roundsView(){
  const active=state.rounds.filter(r=>!r.closed);
  const setup=admin()&&(!state.courses.length||!state.seasons.length)?section('Set up your competition','<p>Add your course and season, then register your players to start the first round.</p>'+button('Open club administration',"go('Admin')",'primary')):'';
- return '<h1>Rounds</h1>'+setup+button('Create round',"go('New round')",'primary')+section('Active rounds',active.map(r=>{
+ return '<h1>Rounds</h1>'+setup+button('Create round',"go('New round')",'primary')+button('Request a course','openCourseTools()')+section('Active rounds',active.map(r=>{
  const c=r.cards[state.me];let a=button('Leaderboard','openRound('+r.id+','+state.me+",'Round board')");
  if(!c||c.status==='invited')a+=button('Join round','join('+r.id+')','primary');
  if(c?.status==='playing')a+=button('Resume scoring','openRound('+r.id+','+state.me+",'Score')",'primary');
@@ -263,10 +268,22 @@ function updatePicker(f){
  f.querySelector('.invite-count').textContent=selected+' selected';
  f.querySelector('.no-players').hidden=matches>0;
 }
-// Render the new-round form with available course and season defaults and the starting roster controls.
+// Keep existing local course IDs while grouping imported tees in the round picker.
+function courseOptions(records,selected){
+ const groups=new Map();
+ for(const course of records){
+  const provider=course.provider;
+  if(!provider)continue;
+  if(!groups.has(provider.id))groups.set(provider.id,{name:provider.courseName||provider.clubName||course.name,tees:[]});
+  groups.get(provider.id).tees.push(course);
+ }
+ return options(records.filter(c=>!c.provider),selected)+[...groups.values()].map(group=>
+  '<optgroup label="'+esc(group.name)+'">'+options(group.tees,selected)+'</optgroup>').join('');
+}
+// Render the new-round form with round defaults and the starting roster controls.
 function setupView(){
  if(!state.courses.length||!state.seasons.length)return '<h1>Create round</h1>'+section('Course and season required','Ask an administrator to add a course and season before starting.');
- return '<h1>Create round</h1>'+section('Round details',form('newRound','<label>Course<select name="course" required>'+(!state.defaultCourse?'<option value="">Choose a course</option>':'')+options(state.courses,state.defaultCourse)+'</select></label><label>Season<select name="season">'+options(state.seasons,state.seasons.find(s=>s.default)?.id)+'</select></label>'+input('Starting hole','start','number',1,'min="1" max="18"')+playerPicker(),'Start round'));
+ return '<h1>Create round</h1>'+section('Round details',form('newRound','<label>Course<select name="course" required>'+(!state.defaultCourse?'<option value="">Choose a course</option>':'')+courseOptions(state.courses,state.defaultCourse)+'</select></label><label>Season<select name="season">'+options(state.seasons,state.seasons.find(s=>s.default)?.id)+'</select></label>'+input('Starting hole','start','number',1,'min="1" max="18"')+playerPicker(),'Start round'));
 }
 // Request a card for the current player and open scoring at the round’s configured start after saving.
 function join(id){rid=id;pid=state.me;const r=round();send({action:'join',id,player:pid,version:card()?.version??0},()=>{page='Score';hole=r.start;});}
@@ -596,13 +613,17 @@ function editRecord(kind,id){
 function editView(){
  const {kind,record}=editing;
  const help=kind==='course'?'Changes apply to newly created rounds. Existing scorecards keep their course details.':'Eligibility changes apply to all finished cards in this season.';
- return '<h1>Edit '+kind+'</h1><p>'+help+'</p>'+section(record.name,form('editRecord',recordFields(kind,record),'Save changes'))+button('Cancel',"go('Admin')");
+ const lookup=kind==='course'?section('GolfCourseAPI',
+  (record.provider?'<p>Linked tee '+esc(record.provider.teeName)+' · Last refreshed '+today({stamp:record.provider.refreshedAt})+'</p>':'<p>Manual course.</p>')+
+  '<div class="row">'+(record.provider?button('Refresh from GolfCourseAPI','openCourseTools("refresh",'+record.id+')')
+   :button('Link to GolfCourseAPI','openCourseTools("search",'+record.id+')'))+'<span id="course-provider-'+record.id+'"></span></div>'):'';
+ return '<h1>Edit '+kind+'</h1><p>'+help+'</p>'+section(record.name,form('editRecord',recordFields(kind,record),'Save changes'))+lookup+button('Cancel',"go('Admin')");
 }
 // Group administrator controls into disclosures for roster management, course setup, seasons and defaults.
 function adminView(){
  // Group related administrator actions in a native disclosure.
  const detail=(title,contents)=>'<details><summary>'+title+'</summary>'+contents+'</details>';
- return '<h1>Club administration</h1>'+button('Pending registrations',"go('Pending registrations')")+detail('Create player',form('player',input('Display name','name')+input('Player’s ChatGPT email','email','email')+input('Social handicap','hcp','number',0,'min="-18" max="54"'),'Create player'))+
+ return '<h1>Club administration</h1>'+button('Pending registrations',"go('Pending registrations')")+button('Course requests','openCourseTools("queue")')+button('Search and import courses','openCourseTools()')+detail('Create player',form('player',input('Display name','name')+input('Player’s ChatGPT email','email','email')+input('Social handicap','hcp','number',0,'min="-18" max="54"'),'Create player'))+
  detail('Update player profile',form('chooseProfile','<label>Player<select name="player">'+options(state.players,state.me)+'</select></label>','Edit profile'))+
  detail('Create course',form('course',recordFields('course'),'Save course'))+
  (state.courses.length?detail('Edit a course',state.courses.map(x=>button(x.name,"editRecord('course',"+x.id+")")).join(' ')):'')+
