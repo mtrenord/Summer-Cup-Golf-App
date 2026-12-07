@@ -61,10 +61,18 @@ A round manager can open a finished card through its leaderboard or available hi
 
 A season can use Individual Stableford or Ambrose Stableford. Earlier seasons and rounds use Individual Stableford by default. Season scoring and standings formats lock after the first round. Each new round saves its course, format, group membership, round handicaps and novelty rule.
 
-1. Choose an Ambrose season, select the players and their round handicaps, and open **Set up groups**. Name rotating groups or choose named teams from the fixed-team season. Assign every selected player to one non-empty group.
-2. Review each group’s handicap. Summer Cup adds the members’ round handicaps and divides by twice the member count. It rounds to the nearest whole stroke with halves away from zero. A group of two players with handicaps 6 and 12 starts with handicap 5.
+1. Choose an Ambrose season, select the players and their round handicaps, and open **Set up groups**. Name rotating groups or choose named teams from the fixed-team season. Assign every selected player to one team. A 2-person round requires two players per team. A 4-person round accepts teams of three or four.
+2. Review each group’s handicap. Summer Cup adds the members’ round handicaps and divides by 4, 6 or 8 for teams of two, three or four respectively. It rounds to the nearest whole stroke with halves away from zero. A group of two players with handicaps 6 and 12 starts with handicap 5.
 3. A player whose group is playing or finished can use **Scoring for** to mark any playing group in the round. The dropdown starts on the player’s group and keeps the selected hole when switching. Group members can finish their own shared card. The selected card’s version guards every edit. The scorecard displays gross and net strokes, handicap shots, points and the last editor. If the season enables novelties, the group shares the standard novelty allowances.
 4. The round creator or an administrator can adjust group assignments before scoring. When an affected group has started scoring, an administrator reviews the proposed changes in points and season credit, enters a reason and confirms. Closed rounds retain their group assignments.
 5. A group counts once on its round leaderboard. Fixed-team season standings credit each finished group card to the season team. Rotating-group season standings credit its finished result to each member once for the round. The season’s minimum holes and qualifying-round thresholds apply to both standings modes. The History screen links to a player’s finished group scorecards.
+
+### Selected drives and play
+
+The season’s drive minimum defaults to three per team member and can be set to two or one. New rounds snapshot the team format, drive minimum and optional fourth-putt rule. Earlier Ambrose rounds retain the rules in their original snapshots.
+
+Select the player whose tee shot was used on each hole. A drive contributes to the tally after the hole has a gross score or a pickup. Clearing the hole’s score also clears its selected drive. The scoring screen shows each player’s drives used, drives still needed and the team’s holes remaining. The Worker checks the quota before finishing a card and after a permitted correction to a finished card. Reassignment clears drive selections attributed to departing team members and records the change for review.
+
+Each player tees off. The team selects the best shot and the others place their balls within one handspan of it. The team repeats that process until the ball is holed. A ball selected in a hazard is played from that same hazard. On the green, the other players putt from the selected ball’s marked position. When enabled in 4-person Ambrose, any member of a three-player team may take a fourth putt. The team records gross strokes and Summer Cup ranks the competition on Stableford points. [Golf Select’s Ambrose guide](https://golfselect.com.au/armchair/format?fid=1)
 
 [Group setup and scorecards](../ambrose-ui.js) · [Server group validation](../ambrose.mjs)

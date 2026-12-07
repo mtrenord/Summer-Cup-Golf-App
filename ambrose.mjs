@@ -7,6 +7,19 @@ function groupHandicap(members){
  return Math.sign(sum)*Math.round(Math.abs(sum)/(2*values.length))||0;
 }
 
+// The selected tee shot counts after the team records strokes or a pickup for that hole.
+function validateDriveQuota(r,id){
+ const minimum=r.ambrose.minimumDrives;
+ if(minimum===undefined)return;
+ const card=r.cards[id];
+ const remaining=Object.fromEntries(Object.keys(r.groups[id].members).map(player=>[player,minimum]));
+ for(const hole of Object.keys(card.scores)){
+  const player=card.drives?.[hole];
+  if(Object.hasOwn(remaining,player))remaining[player]--;
+ }
+ check(Object.values(remaining).every(count=>count<=0),'Each team member must meet the minimum selected drives.');
+}
+
 async function saveSeason(db,d){
  const prior=d.id===undefined?null:await getRecord(db,'season',d.id);
  const format=d.format??(prior?seasonFormat(prior):'individual');
@@ -29,6 +42,12 @@ async function saveSeason(db,d){
   check(standings!=='fixed'||teams.length>0,'Add at least one fixed team.');
   Object.assign(body,{standings,novelties:d.novelties??prior?.novelties??false,teams});
   check(typeof body.novelties==='boolean','Choose whether groups can use novelties.');
+  const teamSize=d.teamSize??prior?.teamSize??2;
+  check(teamSize===2||teamSize===4,'Choose 2-person or 4-person Ambrose.');
+  const extraPutt=d.extraPutt??prior?.extraPutt??false;
+  check(typeof extraPutt==='boolean','Choose whether short teams get an extra putt.');
+  Object.assign(body,{teamSize,minimumDrives:integer(d.minimumDrives??prior?.minimumDrives??3,1,3),
+   extraPutt:teamSize===4&&extraPutt});
  }
  if(!prior)return saveClubRecord(db,d,body);
  const unchanged=seasonFormat(prior)===format&&(format!=='ambrose'||prior.standings===body.standings);
@@ -57,6 +76,8 @@ function createAmbroseGroups(season,players,selection){
   check(!names.has(name.toLowerCase()),'Give each group a different name.');
   names.add(name.toLowerCase());
   check(Array.isArray(group.players)&&group.players.length>0,'Assign at least one player to each group.');
+  if(season.teamSize===2)check(group.players.length===2,'Assign exactly two players to each team in 2-person Ambrose.');
+  if(season.teamSize===4)check([3,4].includes(group.players.length),'Assign three or four players to each team in 4-person Ambrose.');
   const members={};
   for(const id of group.players){
    check(Number.isInteger(id)&&Object.hasOwn(players,id)&&!assigned.has(id),'Assign each selected player to exactly one group.');
@@ -79,7 +100,7 @@ async function reassignAmbroseGroups(db,me,d){
  check(d.assignments&&Object.keys(d.assignments).length===Object.keys(old).length,'Review every group.');
  const players=Object.assign({},...Object.values(old).map(group=>
   Object.fromEntries(Object.entries(group.members).map(([id,hcp])=>[id,{hcp}]))));
- const rules={standings:r.ambrose.standings,teams:Object.values(old).map(g=>({id:g.teamId,name:g.name}))};
+ const rules={...r.ambrose,teams:Object.values(old).map(g=>({id:g.teamId,name:g.name}))};
  const proposed=createAmbroseGroups(rules,players,Object.entries(old).map(([id,g])=>
   ({name:g.name,teamId:g.teamId,players:d.assignments[id]})));
  const changed=Object.keys(old).filter(id=>JSON.stringify(old[id].members)!==JSON.stringify(proposed[id].members));
@@ -91,10 +112,16 @@ async function reassignAmbroseGroups(db,me,d){
  const adjustments=changed.map(id=>({group:Number(id),before:old[id].members,after:proposed[id].members,
   handicapBefore:r.cards[id].hcp,handicapAfter:groupHandicap(proposed[id].members)}));
  for(const entry of adjustments){
-  r.cards[entry.group].hcp=entry.handicapAfter;
-  r.cards[entry.group].version++;
+  const card=r.cards[entry.group];
+  card.hcp=entry.handicapAfter;
+  card.version++;
+  if(card.drives){
+   entry.removedDrives=Object.fromEntries(Object.entries(card.drives).filter(([,id])=>!Object.hasOwn(entry.after,id)));
+   for(const hole of Object.keys(entry.removedDrives))delete card.drives[hole];
+  }
  }
  r.groups=proposed;
+ for(const {group} of adjustments)if(r.cards[group].status==='finished')validateDriveQuota(r,group);
  if(reason)(r.groupChanges??=[]).push({editor:me.id,time:Date.now(),reason,adjustments});
  delete r.id;
  delete r.revision;

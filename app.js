@@ -212,10 +212,11 @@ function helpView(){
    <p><b>☰ → Season</b> ranks players by points per scored hole across their finished cards. For example, 12 points across 6 scored holes gives 2.00 points per hole. A zero-point hole counts in the six. The eligibility rule above the table tells you how many qualifying rounds you need and the minimum holes per qualifying round.</p>
    <p>Under <b>☰ → History</b>, open <b>My finished rounds</b> to see your own finished cards, or <b>Final round leaderboards</b> to see closed rounds.</p>`),
   topic('Score and view an Ambrose round', `<p>Each group shares one card. Use <b>Scoring for</b> to enter gross strokes or a pickup for any playing group in your round. The current hole stays selected when you switch. You can finish your own group’s card. The scoring screen shows the group handicap, points and who last edited the current hole. Use <b>Finish group card</b> to submit the card for season standings.</p><p>The round leaderboard lists each group and its members. Open a group scorecard to see gross strokes, handicap shots, net strokes and Stableford points. <b>History</b> lists your finished group cards.</p>`),
+  topic('Play Ambrose and track selected drives', `<p>Everyone tees off. Choose the best shot and place the other balls within one handspan of the selected ball. Repeat until holed. Play from the same hazard when the selected ball is in a hazard. On the green, mark the selected ball and play from its marked position.</p><p>Use <b>Selected drive</b> to record whose tee shot the team used. A drive counts once the hole has a gross score or a pickup. The drive tally shows how many each player still needs before finishing. If the round allows a fourth putt, any member of a three-player team may take it.</p>`),
   topic('Dismiss messages', `<p>Tap <b>×</b> beside a message to dismiss it and stay on the same screen. You can also focus <b>Dismiss message</b> with the keyboard and press <b>Enter</b> or <b>Space</b>. If the app is offline, scoring resumes when it reconnects and loads the latest saved scores.</p>`)
  ];
  const adminHelp=admin()? '<h2>Club administration</h2>'+
-  topic('Set up Ambrose Stableford', `<p>Choose <b>Ambrose Stableford</b> when creating a season. Use <b>Fixed teams</b> to count each finished team card once or <b>Rotating groups</b> to credit each player with their group’s finished result. Choose whether a group shares one set of novelties.</p><p>When starting an Ambrose round, select the players and their round handicaps, then choose <b>Set up groups</b>. Assign every selected player to a group. The group handicap is the sum of its round handicaps divided by twice the number of players, rounded to the nearest whole stroke with halves away from zero.</p><p>The round creator can change group assignments before scoring. After scoring starts in an affected group, a club administrator must review the effects on handicap, points and season credit and supply a reason.</p>`)+
+  topic('Set up Ambrose Stableford', `<p>Choose <b>Ambrose Stableford</b> when creating a season. Use <b>Fixed teams</b> to count each finished team card once or <b>Rotating groups</b> to credit each player with their group’s finished result. Choose whether a group shares one set of novelties. Select 2-person or 4-person Ambrose, the minimum selected drives per player and whether a three-player team may take a fourth putt.</p><p>When starting an Ambrose round, select the players and their round handicaps, then choose <b>Set up groups</b>. Assign every selected player to a group. Add the players’ round handicaps, then divide by 4 for two players, 6 for three, or 8 for four. The result is rounded to the nearest whole stroke with halves away from zero.</p><p>The round creator can change group assignments before scoring. After scoring starts in an affected group, a club administrator must review the effects on handicap, points and season credit and supply a reason.</p>`)+
   topic('Set up courses, seasons and club defaults', `<p>Under <b>Admin → Create course</b>, enter each hole’s par and stroke index. Use each stroke index from 1 to 18 once. The hole length in metres is optional. For live distance readings, enter both <b>Latitude</b> and <b>Longitude</b> for the centre of the green under that hole, in decimal degrees, or leave both blank. Tap <b>Save course</b> to finish.</p>
    <p>To revise a course, open <b>Edit a course</b>, select the course, tap <b>Edit course</b>, make your changes and tap <b>Save changes</b>. Existing scorecards keep the par and stroke index from when the round was created. Live distance uses the current green coordinates.</p>
    <p>To set the starting course for everyone, open <b>☰ → Admin → Default course</b>, choose the course and tee colour, then tap <b>Save default</b>. You can also tick <b>Set as default course</b> when creating or editing a course. Confirm the change if another course is currently the default. To clear the default, edit the current default course and untick the box. Cancelling the confirmation keeps your form open.</p>
@@ -432,10 +433,11 @@ function scoreView(){
      ${editable?'':'<p>Score entry is unavailable for this card.</p>'}
      <div class="player-line"><label class="player-picker${isAmbrose(r)?' group-scoring-name':''}"><span aria-hidden="true">${isAmbrose(r)?'Group: ':''}${esc(cardName(r,pid))}</span><select aria-label="Scoring for" onchange="selectScoringPlayer(+this.value)">${options(Object.keys(r.cards).map(id=>({id,name:cardName(r,id)})),pid)}</select></label><strong aria-label="Round handicap ${c.hcp}">HC ${c.hcp}</strong></div>
      ${isAmbrose(r)&&c.lastEditors?.[hole]?'<p>Last edited by '+esc(nameOf(c.lastEditors[hole]))+'</p>':''}
-     <div class="stepper">${step('Decrease strokes','minus','−')}<div><b>${v?v.raw:'—'}</b><small>Actual strokes</small></div>${step('Increase strokes','plus','+')}</div>
+     <div class="stepper">${step('Decrease strokes','minus','−')}<div><b>${v?v.raw:'—'}</b><small>${isAmbrose(r)?'Gross strokes':'Actual strokes'}</small></div>${step('Increase strokes','plus','+')}</div>
      <div class="score-stats"><div><span class="shots-label">Shots<button class="stroke-info" type="button" aria-label="Hole stroke index" aria-haspopup="dialog" onclick="showStrokeIndex()">ⓘ</button></span><b>${shots(c.hcp,h.si)}</b></div><div>Hole points<b>${holePointsDisplay(v)}</b></div><button class="total-points" type="button" aria-label="Total points ${totalPoints}, open scorecard" title="Open scorecard" onclick="go('Card')">Total points<b>${totalPoints}</b></button></div>
      <div class="quick-score"><button class="par-button" type="button" onclick="editScore('par')" ${locked?'disabled':''}>Par <strong>${h.par}</strong></button>${button('Pick up',"editScore('pickup')",'',locked)}${selectedGreen()?button('Distance','showGreenDistance()'):''}</div>
-     <div class="adjusted"><span>Adjusted strokes <b>${v?v.adj:'—'}</b></span>${button('Clear score',"editScore('clear')",'link',locked||!s)}</div>
+     ${isAmbrose(r)&&r.ambrose.minimumDrives!==undefined?driveScoringView(r,pid,locked):''}
+     <div class="adjusted"><span>${isAmbrose(r)?'Net strokes':'Adjusted strokes'} <b>${v?(isAmbrose(r)&&v.adj!=='P'?v.adj-shots(c.hcp,h.si):v.adj):'—'}</b></span>${button('Clear score',"editScore('clear')",'link',locked||!s)}</div>
      ${novelty?'<h3>Novelties</h3><div class="row novelties">'+novelty+'</div>':''}
      <span id="novelty-used-nine" hidden>Already used on this nine</span>
      <span id="novelty-used-round" hidden>Already used this round</span>
@@ -464,6 +466,9 @@ function editScore(mode,flag){
 function changeStatus(action,player){
  const r=round(),c=r.cards[player],t=totals(r,c);
  if(action==='finish'&&!t.played){note('Score at least one hole or use Withdraw on the round leaderboard.');return;}
+ if(action==='finish'&&isAmbrose(r)&&r.ambrose.minimumDrives!==undefined&&driveProgress(r,player).needed){
+  note('Each team member must meet the minimum selected drives. Check the drive tally.');return;
+ }
  statusReview={action,player,id:rid,version:c.version,from:page};
  go('Confirm status');
 }
@@ -707,7 +712,8 @@ document.addEventListener('submit',async e=>{
     const standings=d.standings??editing?.record.standings??'rotating';
     const ids=data.getAll('teamId');
     const teams=data.getAll('teamName').flatMap((name,i)=>name.trim()||ids[i]?[{id:ids[i]?Number(ids[i]):null,name}]:[]);
-    Object.assign(payload,{standings,novelties:data.has('novelties'),teams});
+    Object.assign(payload,{standings,novelties:data.has('novelties'),teams,
+     teamSize:Number(d.teamSize),minimumDrives:Number(d.minimumDrives),extraPutt:data.has('extraPutt')});
    }
   }
   if(kind==='course'){

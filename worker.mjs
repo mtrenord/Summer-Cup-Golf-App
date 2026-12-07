@@ -103,7 +103,22 @@ function updateCard(r,me,d){
  const participantCard=ambrose?Object.keys(r.groups).find(id=>Object.hasOwn(r.groups[id].members,me.id)):me.id;
  const participant=['playing','finished'].includes(r.cards[participantCard]?.status);
  const canEnterScore=!r.closed&&participant&&c.status==='playing';
- if(d.action==='score'){
+ if(d.action==='selectDrive'){
+  check(ambrose&&r.ambrose.minimumDrives!==undefined,'Selected drives are unavailable for this round.');
+  const finished=c.status==='finished';
+  check(finished?manager&&own:canEnterScore,'Score entry is unavailable.');
+  const hole=integer(d.hole,1,18),before=c.drives?.[hole]??null;
+  check(d.drive===null||(Number.isInteger(d.drive)&&Object.hasOwn(r.groups[target].members,d.drive)),
+   'Choose a player on the selected team.');
+  if(d.drive===null){if(c.drives)delete c.drives[hole];}
+  else (c.drives??={})[hole]=d.drive;
+  c.started=true;
+  (c.lastEditors??={})[hole]=me.id;
+  if(finished){
+   validateDriveQuota(r,target);
+   (r.corrections??=[]).push({player:target,editor:me.id,hole,reason:label(d.reason),driveBefore:before,driveAfter:d.drive,time:Date.now()});
+  }
+ }else if(d.action==='score'){
   const finished=c.status==='finished';
   check(finished?manager&&(!ambrose||own):canEnterScore,'Score entry is unavailable.');
   const n=integer(d.hole,1,18),before=c.scores[n]??null,s=d.score;
@@ -111,7 +126,11 @@ function updateCard(r,me,d){
    c.started=true;
    (c.lastEditors??={})[n]=me.id;
   }
-  if(s===null)delete c.scores[n];
+  const driveBefore=c.drives?.[n]??null;
+  if(s===null){
+   delete c.scores[n];
+   if(c.drives)delete c.drives[n];
+  }
   else{
    if(s.raw!=='P')integer(s.raw,1,99);
    check(Array.isArray(s.flags)&&s.flags.every(f=>['A','D','L'].includes(f))&&new Set(s.flags).size===s.flags.length,'Invalid novelty.');
@@ -126,12 +145,18 @@ function updateCard(r,me,d){
    c.scores[n]={raw:s.raw,flags:s.flags};
   }
   // Keep finished-card changes auditable with the editor, reason, time and before and after values.
-  if(finished)(r.corrections??=[]).push({player:target,editor:me.id,hole:n,reason:label(d.reason),before,after:c.scores[n]??null,time:Date.now()});
+  if(finished){
+   if(ambrose)validateDriveQuota(r,target);
+   (r.corrections??=[]).push({player:target,editor:me.id,hole:n,reason:label(d.reason),before,after:c.scores[n]??null,
+    ...(driveBefore&&s===null?{driveBefore,driveAfter:null}:{}),time:Date.now()});
+  }
  }else if(d.action==='join'){
   check(own&&c.status==='invited','Cannot join this card.');c.status='playing';
  }else if(d.action==='finish'){
   check(canEnterScore&&(!ambrose||own),'You cannot finish this card.');
-  check(Object.keys(c.scores).length,'Score at least one hole before finishing.');c.status='finished';
+  check(Object.keys(c.scores).length,'Score at least one hole before finishing.');
+  if(ambrose)validateDriveQuota(r,target);
+  c.status='finished';
  }else if(d.action==='absent'){
   check(manager&&c.status==='playing'&&!Object.keys(c.scores).length,'Only an active player with no scores can be marked as a no-show.');c.status='no-show';
  }else if(d.action==='withdraw'){
@@ -268,8 +293,10 @@ async function action(db,me,d){
   const format=seasonFormat(season);
   const round={creator:me.id,stamp:Math.floor(Date.now()/1000),closed:false,course,season:d.season,start:integer(d.start,1,18),format,cards:players};
   if(format==='ambrose'){
-   round.groups=createAmbroseGroups(season,players,d.groups);
-   round.ambrose={standings:season.standings,novelties:season.novelties,handicapRule:'sum-divided-by-twice-group-size'};
+   const teamSize=season.teamSize??2;
+   round.ambrose={standings:season.standings,novelties:season.novelties,handicapRule:'sum-divided-by-twice-group-size',
+    teamSize,minimumDrives:season.minimumDrives??3,extraPutt:teamSize===4&&season.extraPutt===true};
+   round.groups=createAmbroseGroups({...season,teamSize},players,d.groups);
    round.cards=Object.fromEntries(Object.entries(round.groups).map(([id,g])=>
     [id,{hcp:groupHandicap(g.members),status:'playing',scores:{},version:0}]));
   }

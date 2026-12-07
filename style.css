@@ -151,3 +151,9 @@ input,select{color:#192f3d;accent-color:#203549}
 .scroll[tabindex]:focus-visible{outline:3px solid #4784ae;outline-offset:2px}
 #ambroseRound fieldset,#reviewGroups fieldset{min-width:0}
 #ambroseRound select,#reviewGroups select,#editRecord select[name=format],#editRecord select[name=standings]{min-width:0;width:100%}
+
+/* Keep the drive picker and each team's tally readable on narrow scoring screens. */
+.ambrose-drives{margin:14px 0}
+.ambrose-drives label{grid-template-columns:minmax(0,1fr)}
+.ambrose-drives select{width:100%;min-width:0}
+.ambrose-drives ul{margin:0 0 12px;padding-left:22px;overflow-wrap:anywhere}
