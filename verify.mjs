@@ -607,7 +607,7 @@ const groupSetup=[{name:'Falcons',players:[owner,sam]},{name:'Kestrels',players:
 assert.match((await call('owner',ambroseRound,true)).error,/non-empty group/);
 assert.match((await call('owner',{...ambroseRound,groups:[groupSetup[0],{name:'Extra',players:[sam,jo]}]},true)).error,/exactly one group/);
 assert.match((await call('owner',{...ambroseRound,groups:[groupSetup[0]]},true)).error,/every selected player/);
-assert.match((await call('owner',{...ambroseRound,groups:[{...groupSetup[0],players:[owner]},groupSetup[1]]},true)).error,/exactly two/);
+assert.match((await call('owner',{...ambroseRound,groups:[{...groupSetup[0],players:[owner]},groupSetup[1]]},true)).error,/two, three or four/);
 const {id:groupRound}=await call('owner',{...ambroseRound,groups:groupSetup});
 const groupSnap=async()=> (await call('owner')).rounds.find(r=>r.id===groupRound);
 const originalGroupRound=await groupSnap();
@@ -711,17 +711,17 @@ console.log('Passed Ambrose group validation, cross-group scoring, finishing per
 
 
 // Four-person format accepts three or four players and uses the actual roster divisor.
-const {id:largeSeason}=await call('owner',{action:'season',name:'Four-person Trophy',minimum:1,holes:1,format:'ambrose',teamSize:4,extraPutt:true});
+const {id:largeSeason}=await call('owner',{action:'season',name:'Team Trophy Preview',minimum:1,holes:1,format:'ambrose',extraPutt:true});
 const short=memberIds.slice(0,3),four=memberIds;
 for(const team of [short,four]){
  const players=team.map(id=>({id,hcp:5}));
  const {id:game}=await call('owner',{...ambroseRound,season:largeSeason,players,groups:[{name:'Wombats',players:team}]});
  const saved=(await call('owner')).rounds.find(r=>r.id===game);
  assert.equal(saved.cards[1].hcp,3);
- assert.deepEqual([saved.ambrose.teamSize,saved.ambrose.minimumDrives,saved.ambrose.extraPutt],[4,3,true]);
+ assert.deepEqual([saved.ambrose.mixedTeams,saved.ambrose.minimumDrives,saved.ambrose.extraPutt],[true,3,true]);
 }
-assert.match((await call('owner',{...ambroseRound,season:largeSeason,players:roster.slice(0,2),
- groups:[{name:'Undersized',players:memberIds.slice(0,2)}]},true)).error,/three or four/);
+assert.match((await call('owner',{...ambroseRound,season:largeSeason,players:roster.slice(0,1),
+ groups:[{name:'Undersized',players:memberIds.slice(0,1)}]},true)).error,/two, three or four/);
 
 // Previously saved Ambrose cards retain their original rules, including a finish with no drive quota.
 const legacyAmbroseRound={...originalGroupRound,cards:{1:{status:'playing',hcp:1,scores:{1:{raw:3,flags:[]}},version:0}},
@@ -732,3 +732,47 @@ const legacyGame=sql.prepare("INSERT INTO records(kind,body) VALUES('round',?)")
 assert.match((await selectDrive('owner',legacyGame,1,0,1,owner,true)).error,/unavailable for this round/);
 await call('owner',{action:'finish',id:legacyGame,player:1,version:0});
 console.log('Passed Golf Select team sizes and divisors, drive assignment and pickup quotas, legacy rounds and finished-card protection.');
+
+
+// An older season's size does not constrain new rounds. Each mixed-size card uses
+// its own handicap and must cover its actual roster before it can finish.
+const spectator=(await call('spectator')).me;
+const {id:mixedSeason}=await call('owner',{action:'season',name:'Mixed Challenge',minimum:1,holes:1,
+ format:'ambrose',minimumDrives:1,extraPutt:true});
+sql.prepare("UPDATE records SET body=json_set(body,'$.teamSize',2) WHERE id=?").run(mixedSeason);
+const mixedPlayers=[owner,sam,jo,casey,spectator].map((id,index)=>({id,hcp:index===0?8:4}));
+const mixedSetup={...ambroseRound,season:mixedSeason,players:mixedPlayers,
+ groups:[{name:'Doubles',players:[owner,sam]},{name:'Triples',players:[jo,casey,spectator]}]};
+const {id:mixedRound}=await call('owner',mixedSetup);
+const mixedState=async()=> (await call('owner')).rounds.find(r=>r.id===mixedRound);
+const initial=await mixedState();
+assert.deepEqual(Object.values(initial.cards).map(card=>card.hcp),[3,2]);
+const mixedScore=(team,version,hole,raw)=>call('owner',
+ {action:'score',id:mixedRound,player:team,version,hole,score:{raw,flags:[]}});
+for(const [team,ids] of [[1,[owner,sam]],[2,[jo,casey,spectator]]]){
+ await mixedScore(team,0,3,initial.course.holes[2].par);
+ await mixedScore(team,1,1,'P');
+ await selectDrive('owner',mixedRound,team,2,3,ids[0]);
+ await selectDrive('owner',mixedRound,team,3,1,ids[1]);
+}
+await call('owner',{action:'finish',id:mixedRound,player:1,version:4});
+assert.match((await call('jo',{action:'finish',id:mixedRound,player:2,version:4},true,'joseph@example.org')).error,/minimum selected drives/);
+await mixedScore(2,4,2,'P');
+await selectDrive('owner',mixedRound,2,5,2,spectator);
+await call('jo',{action:'finish',id:mixedRound,player:2,version:6},false,'joseph@example.org');
+context.st=await call('owner');
+vm.runInContext('state=st;rid='+mixedRound+';pid=1;hole=3',context);
+assert.equal(vm.runInContext('result(round(),round().cards[1],3).points',context),3);
+assert.equal(vm.runInContext('result(round(),round().cards[2],3).points',context),2);
+assert.match(vm.runInContext('boardView()',context),/<td>1<\/td>.*Doubles.*<td>2<\/td>.*Triples/);
+assert.match(vm.runInContext('boardView()',context),/No group qualifies for a fourth putt/);
+assert.equal(vm.runInContext("fourthPuttGroups({mixedTeams:true,extraPutt:true},{1:2,2:3,3:4}).join(',')",context),'2');
+assert.equal(vm.runInContext("fourthPuttGroups({teamSize:4,extraPutt:true},{1:3}).join(',')",context),'1');
+const {id:reviewRound}=await call('owner',mixedSetup);
+const reviewState=(await call('owner')).rounds.find(r=>r.id===reviewRound);
+await call('owner',{action:'reassignGroups',id:reviewRound,revision:reviewState.revision,
+ assignments:{1:[sam,jo,casey],2:[owner,spectator]}});
+const reassigned=(await call('owner')).rounds.find(r=>r.id===reviewRound);
+assert.deepEqual(Object.values(reassigned.cards).map(card=>card.hcp),[2,3]);
+assert.deepEqual(Object.values(reassigned.groups).map(group=>Object.keys(group.members).length),[3,2]);
+console.log('Passed mixed-size Ambrose handicaps, shared leaderboard, actual-roster drive quotas and fourth-putt eligibility.');

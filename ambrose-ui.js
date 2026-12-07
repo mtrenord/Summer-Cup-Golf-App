@@ -27,14 +27,11 @@ function seasonFormatFields(record){
   (locked?'<p>The scoring and standings formats are locked once the season has rounds.</p>':'')+
   '<div data-ambrose-rules'+(record.format==='ambrose'?'':' hidden')+'>'+
   select('standings','Ambrose standings',[{id:'rotating',name:'Rotating groups'},{id:'fixed',name:'Fixed teams'}],record.standings??'rotating')+
-  '<label>Ambrose team format<select name="teamSize" onchange="updateSeasonFormat(this.form)">'+options([
-   {id:2,name:'2-person Ambrose'},{id:4,name:'4-person Ambrose'}
-  ],record.teamSize??2)+'</select></label>'+
   '<label>Minimum drives per player<select name="minimumDrives">'+options([
    {id:3,name:'3 selected drives'},{id:2,name:'2 selected drives'},{id:1,name:'1 selected drive'}
   ],record.minimumDrives??3)+'</select></label>'+
-  '<div data-extra-putt'+(record.teamSize===4?'':' hidden')+'><label class="inline"><input type="checkbox" name="extraPutt"'+
-  (record.extraPutt?' checked':'')+'> Allow a fourth putt for a three-player team</label></div>'+
+  '<label class="inline"><input type="checkbox" name="extraPutt"'+
+  (record.extraPutt?' checked':'')+'> Allow a fourth putt for three-player groups when a four-player group is also in the round</label>'+
   '<label class="inline"><input type="checkbox" name="novelties"'+(record.novelties?' checked':'')+'> Groups share one set of novelties</label>'+
   '<div data-fixed-teams'+(record.standings==='fixed'?'':' hidden')+'><fieldset><legend>Season teams</legend>'+
   '<div data-team-fields>'+((record.teams?.length?record.teams:[{}]).map(teamField).join(''))+'</div>'+
@@ -50,13 +47,25 @@ function addAmbroseTeam(form){
 function updateSeasonFormat(form){
  form.querySelector('[data-ambrose-rules]').hidden=form.elements.format.value!=='ambrose';
  form.querySelector('[data-fixed-teams]').hidden=form.elements.standings.value!=='fixed';
- form.querySelector('[data-extra-putt]').hidden=form.elements.teamSize.value!=='4';
 }
 
 function ambroseRulesCaption(rules){
- const size=rules.teamSize??2;
- return size+'-person Ambrose · '+(rules.minimumDrives??3)+' selected '+((rules.minimumDrives??3)===1?'drive':'drives')+' per player'+
-  (size===4?' · Fourth putt for a three-player team '+(rules.extraPutt?'allowed':'off'):'');
+ const format=rules.teamSize?rules.teamSize+'-person Ambrose':'Ambrose · 2–4 players per group';
+ const minimum=rules.minimumDrives??3;
+ return format+' · '+minimum+' selected '+(minimum===1?'drive':'drives')+' per player';
+}
+// Legacy 4-person rounds keep their original rule for short groups.
+function fourthPuttGroups(rules,sizes){
+ if(!rules.extraPutt||rules.mixedTeams&&!Object.values(sizes).includes(4))return [];
+ return Object.keys(sizes).filter(id=>sizes[id]===3);
+}
+function fourthPuttSummary(r,sizes){
+ const eligible=fourthPuttGroups(r.ambrose,sizes);
+ return eligible.length?'Fourth putt available to '+eligible.map(id=>r.groups[id].name).join(', ')+'.':
+  'No group qualifies for a fourth putt with these lineups.';
+}
+function roundGroupSizes(r){
+ return Object.fromEntries(Object.entries(r.groups).map(([id,group])=>[id,Object.keys(group.members).length]));
 }
 
 function startAmbroseSetup(payload,season){
@@ -76,10 +85,10 @@ function groupSetupView(){
    groupHandicapCaption(payload.players.filter(p=>assigned[p.id]===i))+'</p></fieldset>';
  }).join('');
  const choices=assignmentFields(payload.players,slots.map((slot,i)=>({id:i,name:'Group '+(i+1)})),assigned);
- const size=season.teamSize??2;
- const max=Math.min(64,Math.floor(payload.players.length/(size===4?3:2)),fixed?season.teams.length:64);
- return '<h1>Set up groups</h1><p>'+esc(season.name)+' · '+esc(ambroseRulesCaption(season))+'</p>'+
-  '<p>'+(size===4?'Assign three or four players to each team.':'Assign exactly two players to each team.')+'</p>'+
+ const max=Math.min(64,Math.floor(payload.players.length/2),fixed?season.teams.length:64);
+ const rules={minimumDrives:season.minimumDrives};
+ return '<h1>Set up groups</h1><p>'+esc(season.name)+' · '+esc(ambroseRulesCaption(rules))+'</p>'+
+  (season.extraPutt?'<p>Three-player groups may take a fourth putt when a four-player group is also in the round.</p>':'')+
   section('Groups',form('ambroseRound',fields+'<div class="row">'+button('Add group','resizeAmbroseSetup(this.form,1)','',slots.length>=max)+
    button('Remove last group','resizeAmbroseSetup(this.form,-1)','',slots.length===1)+'</div>'+choices+
    '<p aria-live="polite" data-unassigned>'+unassignedCaption(payload.players,assigned)+'</p>','Start Ambrose round'))+
@@ -138,13 +147,16 @@ async function finishAmbroseSetup(form){
  saveGroupSetup(form);
  const {payload,slots,assigned}=roundSetup;
  const groups=slots.map((slot,i)=>({...slot,players:payload.players.filter(p=>assigned[p.id]===i).map(p=>p.id)}));
- if(!validateAmbroseTeamSizes(groups.map(g=>g.players),roundSetup.season.teamSize??2))return;
+ if(!validateAmbroseTeamSizes(groups.map(g=>g.players),{mixedTeams:true}))return;
  await send({...payload,groups},out=>{rid=out.id;pid=0;hole=payload.start;page='Round board';roundSetup=null;});
 }
 
-function validateAmbroseTeamSizes(groups,size){
- const invalid=groups.some(group=>size===2?group.length!==2:size===4?![3,4].includes(group.length):!group.length);
- if(invalid)note(size===2?'Assign exactly two players to each team.':size===4?'Assign three or four players to each team.':'Assign a player to each group.');
+function validateAmbroseTeamSizes(groups,rules){
+ const {teamSize,mixedTeams}=rules;
+ const allowed=mixedTeams?[2,3,4]:teamSize===2?[2]:teamSize===4?[3,4]:null;
+ const invalid=groups.some(group=>allowed?!allowed.includes(group.length):!group.length);
+ if(invalid)note(allowed?'Assign '+(mixedTeams?'two, three or four':teamSize===2?'exactly two':'three or four')+' players to each group.':
+  'Assign a player to each group.');
  return !invalid;
 }
 
@@ -168,7 +180,7 @@ function prepareGroupReview(form){
  const {round:r,players}=groupEdit;
  const assigned=readAssignments(form,players);
  const assignments=Object.fromEntries(Object.keys(r.groups).map(id=>[id,players.filter(p=>assigned[p.id]===Number(id)).map(p=>p.id)]));
- if(!validateAmbroseTeamSizes(Object.values(assignments),r.ambrose.teamSize))return;
+ if(!validateAmbroseTeamSizes(Object.values(assignments),r.ambrose))return;
  const changes=Object.entries(assignments).filter(([id,ids])=>ids.length!==Object.keys(r.groups[id].members).length||
   ids.some(player=>!Object.hasOwn(r.groups[id].members,player)));
  if(!changes.length){note('Change at least one group assignment.');return;}
@@ -180,17 +192,20 @@ function prepareGroupReview(form){
 }
 function groupReviewView(){
  const {round:r,players}=groupEdit;
- const {scored,changes}=groupReview;
+ const {scored,changes,assignments}=groupReview;
  const summaries=changes.map(([id,memberIds])=>{
   const c=r.cards[id],next=proposedGroupHandicap(players.filter(p=>memberIds.includes(p.id)).map(p=>p.hcp));
   const lost=Object.entries(c.drives??{}).filter(([,player])=>!memberIds.includes(player)).map(([hole])=>hole);
   return section(r.groups[id].name,'<p>Current members: '+esc(groupMembers(r.groups[id]))+'</p><p>Proposed members: '+
    esc(memberIds.map(nameOf).join(', '))+'</p><p>Handicap '+c.hcp+' → '+next+' · Card points '+totals(r,c).points+' → '+totals(r,{...c,hcp:next}).points+'.</p>'+
-   (lost.length?'<p>Drives assigned to departing members will be cleared on holes '+esc(lost.join(', '))+'.</p>':''));
+   (lost.length?'<p>Drives assigned to departing members will be cleared on holes '+esc(lost.join(', '))+'.</p>':'')+
+   (r.ambrose.minimumDrives!==undefined?'<h3>Proposed drive tally</h3>'+driveProgressView(r,id,memberIds):''));
  }).join('');
  const credit=r.ambrose.standings==='fixed'?'Season credit follows the named team. Its points may change with its handicap.':
   'Season credit for each finished group card follows the proposed members. Players moved to another group receive that group’s result.';
+ const sizes=Object.fromEntries(Object.entries(assignments).map(([id,members])=>[id,members.length]));
  return '<h1>Review group changes</h1>'+summaries+'<p>'+esc(credit)+'</p>'+
+  (r.ambrose.extraPutt?'<p>'+esc(fourthPuttSummary(r,sizes))+'</p>':'')+
   form('confirmGroups',(scored?input('Reason for changing a group after scoring','reason','text','','maxlength="120"'):'')+
   '<label class="inline"><input type="checkbox" name="confirmed" required> I reviewed the effect on scores and standings.</label>','Save group assignments')+
   button('Back to group assignments',"go('Edit groups')");
@@ -220,14 +235,15 @@ function ambroseBoard(r,entries){
   button('Withdraw · '+cardName(r,id),"changeStatus('withdraw',"+id+")")).join(' ');
  return '<h1>Round leaderboard</h1><p>'+esc(r.course.name)+' · '+today(r)+' · Ambrose Stableford · '+(r.closed?'Final':'Live')+'</p>'+
   (r.ambrose.minimumDrives!==undefined?'<p>'+esc(ambroseRulesCaption(r.ambrose))+'</p>':'')+
+  (r.ambrose.extraPutt?'<p>'+esc(fourthPuttSummary(r,roundGroupSizes(r)))+'</p>':'')+
   section('Group standings',ambroseTable('Ambrose group standings',['Rank','Group','Members','Holes','Points','Status'],rows))+
   '<div class="row">'+resume+manage+'</div>'+(actions?'<details><summary>Manage group participation</summary>'+actions+'</details>':'');
 }
 
 // Drives can be selected while playing a hole. Credit starts when the hole has a score or pickup.
-function driveProgress(r,id){
+function driveProgress(r,id,members=Object.keys(r.groups[id].members)){
  const card=r.cards[id],minimum=r.ambrose.minimumDrives;
- const counts=Object.fromEntries(Object.keys(r.groups[id].members).map(player=>[player,0]));
+ const counts=Object.fromEntries(members.map(player=>[player,0]));
  const played=Object.keys(card.scores);
  let credited=0;
  for(const hole of played){
@@ -237,8 +253,8 @@ function driveProgress(r,id){
  const needed=Object.values(counts).reduce((sum,count)=>sum+Math.max(minimum-count,0),0);
  return {counts,needed,remaining:r.course.holes.length-played.length,uncredited:played.length-credited};
 }
-function driveProgressView(r,id){
- const {counts,needed,remaining,uncredited}=driveProgress(r,id);
+function driveProgressView(r,id,members){
+ const {counts,needed,remaining,uncredited}=driveProgress(r,id,members);
  const minimum=r.ambrose.minimumDrives;
  return '<p>'+remaining+' holes remaining'+(uncredited?' · '+uncredited+' played without a selected drive':'')+'.</p>'+
   '<ul>'+Object.entries(counts).map(([player,count])=>'<li>'+esc(nameOf(player))+' · '+count+' selected · '+Math.max(0,minimum-count)+' still needed</li>').join('')+'</ul>'+
@@ -275,6 +291,7 @@ function ambroseCard(r,c,canEdit){
  const score=canEdit&&!cardFromScoring?button(c.status==='finished'?'Correct a hole':'Resume group scoring',"go('Score')"):'';
  return '<h1 id="scorecard-heading" tabindex="-1">Group scorecard</h1><p>'+esc(group.name)+' · '+esc(groupMembers(group))+'</p>'+
   '<p>'+esc(r.course.name)+' · '+today(r)+' · Handicap '+c.hcp+' · '+esc(c.status)+'</p>'+back+
+  (fourthPuttGroups(r.ambrose,roundGroupSizes(r)).includes(String(pid))?'<p>A fourth putt is available to this group.</p>':'')+
   (drives?section('Drive tally',driveProgressView(r,pid)):'')+
   section('Hole scores',ambroseTable('Ambrose hole scores',headers,rows)+'<p><strong>'+totalsRow.points+' points</strong> from '+totalsRow.played+' scored holes.</p>')+
   '<div class="row">'+button('Round leaderboard',"go('Round board')")+score+'</div>';

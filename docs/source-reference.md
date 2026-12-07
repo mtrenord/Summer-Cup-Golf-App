@@ -183,12 +183,12 @@ The [README](../README.md) links to the maintained guides. The build does not in
 | [`updateCard`](../worker.mjs#L90) | Validate and mutate one card within a round loaded by the caller. Update versions and derive when the round closes. | Round commands handled by `action`. |
 | [`saveClubRecord`](../worker.mjs#L169) | Insert a course or season or save an edit only if its submitted record revision still matches. | Standard course and season create and edit actions. |
 | [`action`](../worker.mjs#L177) | Dispatch authenticated member commands. Check administrator requirements before reaching club-management cases. | Authenticated member `POST /action`. |
-| [`registrationEmailTools`](../worker.mjs#L325) | Describe the Site MCP tools used by the Gmail task. Discovery provides schemas without returning roster data. | MCP tool discovery via `tools/list`. |
-| [`pendingEmailAlerts`](../worker.mjs#L344) | Select unsent alerts with recipients who still hold an active administrator role. | Email count and claim queries. |
-| [`registrationEmailTool`](../worker.mjs#L347) | Count or lease pending alerts and record successful delivery by claim. The separate task handles Gmail access. | Admin-authorized MCP tool execution. |
-| [`registrationEmailMcp`](../worker.mjs#L380) | Serve MCP discovery and tool calls. Verify the active club administrator for each call before accessing alert data. | `POST /mcp`. |
-| [`reply`](../worker.mjs#L384) | Echo the JSON-RPC request ID in successful protocol responses and tool results. | `registrationEmailMcp` protocol and tool result formatting. |
-| [`fetch`](../worker.mjs#L401) | Worker entry point. Serve embedded assets, route MCP calls, and enforce Site identity on application state and actions. | The Sites Worker runtime, local HTTP adapter and test harness. |
+| [`registrationEmailTools`](../worker.mjs#L324) | Describe the Site MCP tools used by the Gmail task. Discovery provides schemas without returning roster data. | MCP tool discovery via `tools/list`. |
+| [`pendingEmailAlerts`](../worker.mjs#L343) | Select unsent alerts with recipients who still hold an active administrator role. | Email count and claim queries. |
+| [`registrationEmailTool`](../worker.mjs#L346) | Count or lease pending alerts and record successful delivery by claim. The separate task handles Gmail access. | Admin-authorized MCP tool execution. |
+| [`registrationEmailMcp`](../worker.mjs#L379) | Serve MCP discovery and tool calls. Verify the active club administrator for each call before accessing alert data. | `POST /mcp`. |
+| [`reply`](../worker.mjs#L383) | Echo the JSON-RPC request ID in successful protocol responses and tool results. | `registrationEmailMcp` protocol and tool result formatting. |
+| [`fetch`](../worker.mjs#L400) | Worker entry point. Serve embedded assets, route MCP calls, and enforce Site identity on application state and actions. | The Sites Worker runtime, local HTTP adapter and test harness. |
 
 ## Build preview and test helpers
 

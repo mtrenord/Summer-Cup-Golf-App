@@ -293,10 +293,9 @@ async function action(db,me,d){
   const format=seasonFormat(season);
   const round={creator:me.id,stamp:Math.floor(Date.now()/1000),closed:false,course,season:d.season,start:integer(d.start,1,18),format,cards:players};
   if(format==='ambrose'){
-   const teamSize=season.teamSize??2;
    round.ambrose={standings:season.standings,novelties:season.novelties,handicapRule:'sum-divided-by-twice-group-size',
-    teamSize,minimumDrives:season.minimumDrives??3,extraPutt:teamSize===4&&season.extraPutt===true};
-   round.groups=createAmbroseGroups({...season,teamSize},players,d.groups);
+    mixedTeams:true,minimumDrives:season.minimumDrives??3,extraPutt:season.extraPutt===true};
+   round.groups=createAmbroseGroups({...round.ambrose,teams:season.teams},players,d.groups);
    round.cards=Object.fromEntries(Object.entries(round.groups).map(([id,g])=>
     [id,{hcp:groupHandicap(g.members),status:'playing',scores:{},version:0}]));
   }

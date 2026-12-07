@@ -42,12 +42,9 @@ async function saveSeason(db,d){
   check(standings!=='fixed'||teams.length>0,'Add at least one fixed team.');
   Object.assign(body,{standings,novelties:d.novelties??prior?.novelties??false,teams});
   check(typeof body.novelties==='boolean','Choose whether groups can use novelties.');
-  const teamSize=d.teamSize??prior?.teamSize??2;
-  check(teamSize===2||teamSize===4,'Choose 2-person or 4-person Ambrose.');
   const extraPutt=d.extraPutt??prior?.extraPutt??false;
   check(typeof extraPutt==='boolean','Choose whether short teams get an extra putt.');
-  Object.assign(body,{teamSize,minimumDrives:integer(d.minimumDrives??prior?.minimumDrives??3,1,3),
-   extraPutt:teamSize===4&&extraPutt});
+  Object.assign(body,{minimumDrives:integer(d.minimumDrives??prior?.minimumDrives??3,1,3),extraPutt});
  }
  if(!prior)return saveClubRecord(db,d,body);
  const unchanged=seasonFormat(prior)===format&&(format!=='ambrose'||prior.standings===body.standings);
@@ -76,8 +73,9 @@ function createAmbroseGroups(season,players,selection){
   check(!names.has(name.toLowerCase()),'Give each group a different name.');
   names.add(name.toLowerCase());
   check(Array.isArray(group.players)&&group.players.length>0,'Assign at least one player to each group.');
-  if(season.teamSize===2)check(group.players.length===2,'Assign exactly two players to each team in 2-person Ambrose.');
-  if(season.teamSize===4)check([3,4].includes(group.players.length),'Assign three or four players to each team in 4-person Ambrose.');
+  if(season.mixedTeams)check(group.players.length>=2&&group.players.length<=4,'Assign two, three or four players to each group.');
+  else if(season.teamSize===2)check(group.players.length===2,'Assign exactly two players to each team in 2-person Ambrose.');
+  else if(season.teamSize===4)check([3,4].includes(group.players.length),'Assign three or four players to each team in 4-person Ambrose.');
   const members={};
   for(const id of group.players){
    check(Number.isInteger(id)&&Object.hasOwn(players,id)&&!assigned.has(id),'Assign each selected player to exactly one group.');
