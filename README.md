@@ -1,8 +1,8 @@
 # Summer Cup
 
-Summer Cup is a social golf scoring app. Club members create and join rounds, mark each other’s cards, and track Stableford points. Club administrators maintain the roster, courses, seasons, and registration requests. Club administrators can also search for and import courses through GolfCourseAPI.
+Summer Cup is a social golf scoring app. Club members create and join rounds, mark each other’s cards, and track Individual or Ambrose Stableford points. Club administrators maintain the roster, courses, seasons, and registration requests. Club administrators can also search for and import courses through GolfCourseAPI.
 
-This public source snapshot represents Summer Cup Sites version **48**. The historical round import is represented by a no-op migration. Use the Sites source and its original migration history for production releases. See [Maintainer operations](docs/operations.md#source-and-live-configuration) for the relationship between the Sites deployment and GitHub source.
+This public source snapshot represents Summer Cup Sites version **52**. The historical round import is represented by a no-op migration. Use the Sites source and its original migration history for production releases. See [Maintainer operations](docs/operations.md#source-and-live-configuration) for the relationship between the Sites deployment and GitHub source.
 
 ## Start here
 

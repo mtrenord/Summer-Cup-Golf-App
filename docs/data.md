@@ -30,6 +30,8 @@ The Worker’s seed marker is `geelong-courses-2`. Fresh seed installs consider 
 
 `{name, minimum, holes}` sets the display name, minimum number of qualifying cards, and minimum played holes for each qualifying card. The Worker adds `default` to the response. When no explicit season is set, the oldest season record is the default.
 
+An Ambrose season also stores `format: "ambrose"`, `standings` (`fixed` or `rotating`), the `novelties` switch and an array of fixed teams with stable IDs. The Worker interprets legacy season bodies as `format: "individual"` and adds the field to the state response. Editing an existing season persists the field.
+
 ### Round and cards
 
 `{creator, stamp, closed, course, season, start, cards, corrections?}` stores the round creator’s player ID, creation time in Unix seconds, closure state, course snapshot, season ID, starting hole, and each player’s card. `cards` is keyed by player ID. Scoring uses the round course snapshot. The distance dialog uses the current course record for the green when that course exists.
@@ -37,6 +39,8 @@ The Worker’s seed marker is `geelong-courses-2`. Fresh seed installs consider 
 Each card has `hcp`, `status`, `scores`, and `version`. `scores` is keyed by hole number, and each value is `{raw, flags}`. Stored card status values are `invited`, `playing`, `finished`, `withdrawn`, and `no-show`. An older invited card on an open round is treated as playing. Adjusted strokes and points are calculated by the browser.
 
 `corrections`, when present, contains entries with player ID, editor ID, hole, reason, before and after score, and a millisecond epoch timestamp. It stays in the round body and is omitted from browser state. Routine profile changes and deactivation preserve the player ID and historical cards.
+
+An Ambrose round records `format`, its `ambrose` rules and `groups` keyed by group ID. A group stores its snapshot name, member IDs and round handicaps, and its stable season team ID for fixed standings. The card map uses the group IDs for Ambrose rounds. Group cards also track the last editor per hole and whether scoring has started. Reviewed group changes record the editor, reason, time and before/after membership and handicap. The Worker omits the review journal from member state.
 
 ## Account lifecycle
 

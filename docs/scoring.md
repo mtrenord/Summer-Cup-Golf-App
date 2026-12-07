@@ -1,6 +1,6 @@
 # Scoring and rounds
 
-## Round and card lifecycle
+## Individual round and card lifecycle
 
 1. **Create a round.** Choose a course, season, starting hole and at least one active player. Starting cards use the submitted round handicaps and begin as `playing`. The server stores a course snapshot, so later course edits preserve scoring history.
 2. **Join an open round.** An active account can join for itself. A new card uses the player’s profile handicap at that moment. A repeat join for an already-playing card leaves its scores and card version intact. An invited card from an older open round is treated as playing.
@@ -55,3 +55,16 @@ The round leaderboard orders cards by total round points. The season table aggre
 Playing cards and withdrawn cards with recorded scores may appear in a season table, but only finished cards contribute to its aggregates. No-show and invited cards, and withdrawn cards with no scores, are omitted. Exact points-per-hole ties share a rank, and the display rounds to two decimals.
 
 A round manager can open a finished card through its leaderboard or available history link and select a hole to correct. The server stores the editor, reason, timestamp and before/after values. The client’s next refresh recalculates displayed points from the corrected card.
+
+
+## Ambrose Stableford
+
+A season can use Individual Stableford or Ambrose Stableford. Earlier seasons and rounds use Individual Stableford by default. Season scoring and standings formats lock after the first round. Each new round saves its course, format, group membership, round handicaps and novelty rule.
+
+1. Choose an Ambrose season, select the players and their round handicaps, and open **Set up groups**. Name rotating groups or choose named teams from the fixed-team season. Assign every selected player to one non-empty group.
+2. Review each group’s handicap. Summer Cup adds the members’ round handicaps and divides by twice the member count. It rounds to the nearest whole stroke with halves away from zero. A group of two players with handicaps 6 and 12 starts with handicap 5.
+3. Any group member can enter the group’s gross strokes or a pickup and finish the shared card. The same card version guards every group member’s edits. The scorecard displays gross and net strokes, handicap shots, points and the last editor. If the season enables novelties, the group shares the standard novelty allowances.
+4. The round creator or an administrator can adjust group assignments before scoring. When an affected group has started scoring, an administrator reviews the proposed changes in points and season credit, enters a reason and confirms. Closed rounds retain their group assignments.
+5. A group counts once on its round leaderboard. Fixed-team season standings credit each finished group card to the season team. Rotating-group season standings credit its finished result to each member once for the round. The season’s minimum holes and qualifying-round thresholds apply to both standings modes. The History screen links to a player’s finished group scorecards.
+
+[Group setup and scorecards](../ambrose-ui.js) · [Server group validation](../ambrose.mjs)

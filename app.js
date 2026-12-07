@@ -166,7 +166,7 @@ function draw(){
  $('who').textContent=nameOf(state.me);
  const tabs=['Rounds','Season','History','Profile',...(admin()?['Admin']:[]),'Help'];
  $('nav').innerHTML=tabs.map(t=>button(t,"go('"+t+"')",page===t?'current':'')).join('');
- const views={'Pending registrations':registrationsView,'Help':helpView,'Rounds':roundsView,'Confirm status':statusView,'Edit record':editView,'New round':setupView,'Score':scoreView,'Card':cardView,'Round board':boardView,'Season':seasonView,'History':historyView,'Admin':adminView,'Profile':profileView,'Edit player profile':profileView};
+ const views={'Pending registrations':registrationsView,'Help':helpView,'Rounds':roundsView,'Confirm status':statusView,'Edit record':editView,'New round':setupView,'Set up groups':groupSetupView,'Edit groups':groupEditView,'Review groups':groupReviewView,'Score':scoreView,'Card':cardView,'Round board':boardView,'Season':seasonView,'History':historyView,'Admin':adminView,'Profile':profileView,'Edit player profile':profileView};
  if(page!=='History')historyPanels.clear();
  else for(const panel of document.querySelectorAll('.history-panel')){
   const list=panel.querySelector('.history-list');
@@ -211,9 +211,11 @@ function helpView(){
    <p>The leaderboard below <b>Active rounds</b> shows the default season. Select <b>View full standings</b> for details or open <b>☰ → Season</b> to choose another season.</p>
    <p><b>☰ → Season</b> ranks players by points per scored hole across their finished cards. For example, 12 points across 6 scored holes gives 2.00 points per hole. A zero-point hole counts in the six. The eligibility rule above the table tells you how many qualifying rounds you need and the minimum holes per qualifying round.</p>
    <p>Under <b>☰ → History</b>, open <b>My finished rounds</b> to see your own finished cards, or <b>Final round leaderboards</b> to see closed rounds.</p>`),
+  topic('Score and view an Ambrose round', `<p>Each group shares one card. Enter your group’s gross strokes or pickup for each hole. The scoring screen shows the group handicap, points and who last edited the current hole. Use <b>Finish group card</b> to submit the card for season standings.</p><p>The round leaderboard lists each group and its members. Open a group scorecard to see gross strokes, handicap shots, net strokes and Stableford points. <b>History</b> lists your finished group cards.</p>`),
   topic('Dismiss messages', `<p>Tap <b>×</b> beside a message to dismiss it and stay on the same screen. You can also focus <b>Dismiss message</b> with the keyboard and press <b>Enter</b> or <b>Space</b>. If the app is offline, scoring resumes when it reconnects and loads the latest saved scores.</p>`)
  ];
  const adminHelp=admin()? '<h2>Club administration</h2>'+
+  topic('Set up Ambrose Stableford', `<p>Choose <b>Ambrose Stableford</b> when creating a season. Use <b>Fixed teams</b> to count each finished team card once or <b>Rotating groups</b> to credit each player with their group’s finished result. Choose whether a group shares one set of novelties.</p><p>When starting an Ambrose round, select the players and their round handicaps, then choose <b>Set up groups</b>. Assign every selected player to a group. The group handicap is the sum of its round handicaps divided by twice the number of players, rounded to the nearest whole stroke with halves away from zero.</p><p>The round creator can change group assignments before scoring. After scoring starts in an affected group, a club administrator must review the effects on handicap, points and season credit and supply a reason.</p>`)+
   topic('Set up courses, seasons and club defaults', `<p>Under <b>Admin → Create course</b>, enter each hole’s par and stroke index. Use each stroke index from 1 to 18 once. The hole length in metres is optional. For live distance readings, enter both <b>Latitude</b> and <b>Longitude</b> for the centre of the green under that hole, in decimal degrees, or leave both blank. Tap <b>Save course</b> to finish.</p>
    <p>To revise a course, open <b>Edit a course</b>, select the course, tap <b>Edit course</b>, make your changes and tap <b>Save changes</b>. Existing scorecards keep the par and stroke index from when the round was created. Live distance uses the current green coordinates.</p>
    <p>To set the starting course for everyone, open <b>☰ → Admin → Default course</b>, choose the course and tee colour, then tap <b>Save default</b>. You can also tick <b>Set as default course</b> when creating or editing a course. Confirm the change if another course is currently the default. To clear the default, edit the current default course and untick the box. Cancelling the confirmation keeps your form open.</p>
@@ -229,24 +231,25 @@ function helpView(){
 function roundsView(){
  const active=state.rounds.filter(r=>!r.closed);
  const setup=admin()&&(!state.courses.length||!state.seasons.length)?section('Set up your competition','<p>Add your course and season, then register your players to start the first round.</p>'+button('Open club administration',"go('Admin')",'primary')):'';
- return '<h1>Rounds</h1>'+setup+button('Create round',"go('New round')",'primary')+section('Active rounds',active.map(r=>{
- const c=r.cards[state.me];let a=button('Leaderboard','openRound('+r.id+','+state.me+",'Round board')");
- if(!c||c.status==='invited')a+=button('Join round','join('+r.id+')','primary');
- if(c?.status==='playing')a+=button('Resume scoring','openRound('+r.id+','+state.me+",'Score')",'primary');
- if(c?.status==='finished')a+=button('My card','openRound('+r.id+','+state.me+",'Card')");
- return '<section><h3>'+esc(r.course.name)+'</h3><p>'+today(r)+' · Started by '+esc(nameOf(r.creator))+' · Start on '+r.start+'</p><div class="row">'+a+'</div></section>';
+ return '<h1>Rounds</h1>'+setup+button('Create round',"roundSetup=null;go('New round')",'primary')+section('Active rounds',active.map(r=>{
+ const id=ownCardId(r),c=r.cards[id];let a=button('Leaderboard','openRound('+r.id+','+id+",'Round board')");
+ if(!isAmbrose(r)&&(!c||c.status==='invited'))a+=button('Join round','join('+r.id+')','primary');
+ if(c?.status==='playing')a+=button('Resume scoring','openRound('+r.id+','+id+",'Score')",'primary');
+ if(c?.status==='finished')a+=button(isAmbrose(r)?'Group scorecard':'My card','openRound('+r.id+','+id+",'Card')");
+ return '<section><h3>'+esc(r.course.name)+'</h3><p>'+today(r)+' · '+modeLabel(r)+' · Started by '+esc(nameOf(r.creator))+' · Start on '+r.start+'</p><div class="row">'+a+'</div></section>';
  }).join('')||'<p>No active rounds.</p>')+homeSeasonBoard();
 }
 // Show eligible active players and preselect the viewer. Store one editable round handicap per selected player.
-function playerPicker(){
+function playerPicker(draft,ambrose=false){
+ const picked=new Map(draft?.map(p=>[p.id,p.hcp])??[[state.me,state.players.find(p=>p.id===state.me).hcp]]);
  const rows=state.players.filter(p=>p.active!==0).map(p=>{
-  const selected=p.id===state.me;
+  const selected=picked.has(p.id);
   return `<div class="invite-row"><label class="invite-choice"><input type="checkbox" name="p" value="${p.id}" ${selected?'checked':''} onchange="updatePicker(this.form)"><span>${esc(p.name)}</span></label>
-   <label class="invite-hcp" ${selected?'':'hidden'}>Round HC<input aria-label="Round handicap for ${esc(p.name)}" type="number" name="h${p.id}" value="${p.hcp}" min="-18" max="54" required ${selected?'':'disabled'}></label></div>`;
+   <label class="invite-hcp" ${selected?'':'hidden'}>Round HC<input aria-label="Round handicap for ${esc(p.name)}" type="number" name="h${p.id}" value="${picked.get(p.id)??p.hcp}" min="-18" max="54" required ${selected?'':'disabled'}></label></div>`;
  }).join('');
- return `<fieldset class="invite-list"><legend>Starting players</legend><p>Selected players join immediately and can be scored for. Other players can join while the round is open.</p>
+ return `<fieldset class="invite-list"><legend>Starting players</legend><p data-round-participation>${roundParticipationCopy(ambrose)}</p>
  <label>Find a player<input type="search" name="playerSearch" oninput="updatePicker(this.form)" placeholder="Search by name"></label>
- <p class="invite-count" aria-live="polite">1 selected</p>${rows}<p class="no-players" hidden>No matching players.</p></fieldset>`;
+ <p class="invite-count" aria-live="polite">${picked.size} selected</p>${rows}<p class="no-players" hidden>No matching players.</p></fieldset>`;
 }
 // Filter the starting roster in place while keeping selected rows visible and unselected handicap inputs disabled.
 function updatePicker(f){
@@ -282,7 +285,17 @@ function courseOptions(records,selected){
 // Render the new-round form with round defaults and the starting roster controls.
 function setupView(){
  if(!state.courses.length||!state.seasons.length)return '<h1>Create round</h1>'+section('Course and season required','Ask an administrator to add a course and season before starting.');
- return '<h1>Create round</h1>'+section('Round details',form('newRound','<label>Course<select name="course" required>'+(!state.defaultCourse?'<option value="">Choose a course</option>':'')+courseOptions(state.courses,state.defaultCourse)+'</select></label><label>Season<select name="season">'+options(state.seasons,state.seasons.find(s=>s.default)?.id)+'</select></label>'+input('Starting hole','start','number',1,'min="1" max="18"')+playerPicker(),'Start round'));
+ const draft=roundSetup?.payload,course=draft?.course??state.defaultCourse;
+ const season=state.seasons.find(s=>s.id===draft?.season)??state.seasons.find(s=>s.default)??state.seasons[0];
+ const seasons=state.seasons.map(s=>({...s,name:s.name+' · '+modeLabel(s)}));
+ return '<h1>Create round</h1>'+section('Round details',form('newRound','<label>Course<select name="course" required>'+(!course?'<option value="">Choose a course</option>':'')+
+  courseOptions(state.courses,course)+'</select></label><label>Season<select name="season" onchange="updateRoundSetupLabel(this.form)">'+options(seasons,season.id)+'</select></label>'+
+  input('Starting hole','start','number',draft?.start??1,'min="1" max="18"')+playerPicker(draft?.players,isAmbrose(season)),isAmbrose(season)?'Set up groups':'Start round'));
+}
+function updateRoundSetupLabel(form){
+ const season=state.seasons.find(s=>s.id===Number(form.elements.season.value));
+ form.querySelector('button.primary').textContent=isAmbrose(season)?'Set up groups':'Start round';
+ form.querySelector('[data-round-participation]').textContent=roundParticipationCopy(isAmbrose(season));
 }
 // Request a card for the current player and open scoring at the round’s configured start after saving.
 function join(id){rid=id;pid=state.me;const r=round();send({action:'join',id,player:pid,version:card()?.version??0},()=>{page='Score';hole=r.start;});}
@@ -291,7 +304,10 @@ const nNames={A:'Asterisk',D:'Par 3 Driver',L:'Lefty/Righty'};
 // Treat playing and finished members as round participants. A finished player may mark other active cards.
 const participates = r => ['playing','finished'].includes(r.cards[state.me]?.status);
 // Match the Worker’s scoring rules for active cards and manager corrections to finished cards.
-const canScore = (r,c) => c.status==='finished'?manager(r):!r.closed&&participates(r)&&c.status==='playing';
+const canScore = (r,c,id=pid) => {
+ if(isAmbrose(r))return ownCardId(r)===Number(id)&&(c.status==='finished'?manager(r):!r.closed&&c.status==='playing');
+ return c.status==='finished'?manager(r):!r.closed&&participates(r)&&c.status==='playing';
+};
 // Change the active card while leaving the current round and hole selected.
 function selectScoringPlayer(player){pid=player;draw();}
 // Prefer the current course’s valid green coordinates, falling back to the snapshot if the course is absent.
@@ -392,7 +408,7 @@ function showNoveltyUse(flag){
 // Used novelty buttons open the usage dialog instead of sending a score edit.
 function scoreView(){
  const r=round(),c=card(),h=r.course.holes[hole-1],v=result(r,c,hole),s=c.scores[hole],editable=canScore(r,c),locked=!online||!editable;
- const novelty=Object.keys(nNames).map(f=>{
+ const novelty=(!isAmbrose(r)||r.ambrose.novelties?Object.keys(nNames):[]).map(f=>{
   if(usedNoveltyHole(c,f,hole)!==null){
    const description=f==='A'?'novelty-used-nine':'novelty-used-round';
    return `<button id="novelty-${f}" type="button" aria-haspopup="dialog" aria-describedby="${description}" onclick="showNoveltyUse('${f}')">${esc(nNames[f])}<span class="novelty-lock" aria-hidden="true"></span></button>`;
@@ -412,16 +428,17 @@ function scoreView(){
    </div>
    <section id="scoring">
      ${editable?'':'<p>Score entry is unavailable for this card.</p>'}
-     <div class="player-line"><label class="player-picker"><span aria-hidden="true">${esc(nameOf(pid))}</span><select aria-label="Scoring for" onchange="selectScoringPlayer(+this.value)">${options(Object.keys(r.cards).map(id=>({id,name:nameOf(id)})),pid)}</select></label><strong aria-label="Round handicap ${c.hcp}">HC ${c.hcp}</strong></div>
+     <div class="player-line">${isAmbrose(r)?'<strong class="group-scoring-name">Group: '+esc(cardName(r,pid))+'</strong>':'<label class="player-picker"><span aria-hidden="true">'+esc(nameOf(pid))+'</span><select aria-label="Scoring for" onchange="selectScoringPlayer(+this.value)">'+options(Object.keys(r.cards).map(id=>({id,name:nameOf(id)})),pid)+'</select></label>'}<strong aria-label="Round handicap ${c.hcp}">HC ${c.hcp}</strong></div>
+     ${isAmbrose(r)&&c.lastEditors?.[hole]?'<p>Last edited by '+esc(nameOf(c.lastEditors[hole]))+'</p>':''}
      <div class="stepper">${step('Decrease strokes','minus','−')}<div><b>${v?v.raw:'—'}</b><small>Actual strokes</small></div>${step('Increase strokes','plus','+')}</div>
      <div class="score-stats"><div><span class="shots-label">Shots<button class="stroke-info" type="button" aria-label="Hole stroke index" aria-haspopup="dialog" onclick="showStrokeIndex()">ⓘ</button></span><b>${shots(c.hcp,h.si)}</b></div><div>Hole points<b>${holePointsDisplay(v)}</b></div><button class="total-points" type="button" aria-label="Total points ${totalPoints}, open scorecard" title="Open scorecard" onclick="go('Card')">Total points<b>${totalPoints}</b></button></div>
      <div class="quick-score"><button class="par-button" type="button" onclick="editScore('par')" ${locked?'disabled':''}>Par <strong>${h.par}</strong></button>${button('Pick up',"editScore('pickup')",'',locked)}${selectedGreen()?button('Distance','showGreenDistance()'):''}</div>
      <div class="adjusted"><span>Adjusted strokes <b>${v?v.adj:'—'}</b></span>${button('Clear score',"editScore('clear')",'link',locked||!s)}</div>
-     <h3>Novelties</h3><div class="row novelties">${novelty}</div>
+     ${novelty?'<h3>Novelties</h3><div class="row novelties">'+novelty+'</div>':''}
      <span id="novelty-used-nine" hidden>Already used on this nine</span>
      <span id="novelty-used-round" hidden>Already used this round</span>
    </section>
-   <div class="round-links">${button('Live leaderboard',"go('Round board')")}${editable&&c.status==='playing'?button(pid===state.me?'Finish my card':'Finish '+nameOf(pid)+'’s card',"changeStatus('finish',"+pid+")",'',locked):''}</div>
+   <div class="round-links">${button('Live leaderboard',"go('Round board')")}${editable&&c.status==='playing'?button(isAmbrose(r)?'Finish group card':pid===state.me?'Finish my card':'Finish '+nameOf(pid)+'’s card',"changeStatus('finish',"+pid+")",'',locked):''}</div>
  </div>`;
 }
 // Convert a scoring control into a replacement score, pickup, novelty toggle or deletion.
@@ -453,20 +470,22 @@ function statusView(){
  const {action,player,from}=statusReview;
  const c=round().cards[player],t=totals(round(),c);
  const blank=Array.from({length:18},(_,i)=>i+1).filter(n=>!c.scores[n]);
- const verb={finish:'Finish card',withdraw:'Withdraw player',absent:'Mark no-show'}[action];
+ const group=isAmbrose(round());
+ const verb={finish:group?'Finish group card':'Finish card',withdraw:group?'Withdraw group':'Withdraw player',absent:'Mark no-show'}[action];
  const summary=action==='finish'?t.points+' points from '+t.played+' scored holes. Unscored holes: '+(blank.join(', ')||'none')+'. This card will count towards the season now.':
- action==='withdraw'?'This card will be marked withdrawn and excluded from the season standings.':'This player will be recorded as a no-show.';
- return '<h1>'+verb+'</h1>'+section(nameOf(player),'<p>'+esc(summary)+'</p><div class="row">'+button('Cancel','go('+JSON.stringify(from)+')')+button(verb,'confirmStatus()','primary',!online)+'</div>');
+ action==='withdraw'?'This card will be marked withdrawn and excluded from the season standings.':group?'This group will be recorded as a no-show.':'This player will be recorded as a no-show.';
+ return '<h1>'+verb+'</h1>'+section(cardName(round(),player),'<p>'+esc(summary)+'</p><div class="row">'+button('Cancel','go('+JSON.stringify(from)+')')+button(verb,'confirmStatus()','primary',!online)+'</div>');
 }
 // Reject a card that changed since confirmation opened. Save the status change and return to the leaderboard.
 async function confirmStatus(){
  const {action,player,id,version}=statusReview;
  if(round().cards[player].version!==version){go('Round board');note('This card has changed. Review it before trying again.');return;}
- await send({action,player,id,version},()=>{page='Round board';note({finish:'Card finished. Season standings updated.',withdraw:'Player withdrawn.',absent:'Player marked as a no-show.'}[action]);});
+ await send({action,player,id,version},()=>{page='Round board';note({finish:'Card finished. Season standings updated.',withdraw:isAmbrose(round())?'Group withdrawn.':'Player withdrawn.',absent:isAmbrose(round())?'Group marked as a no-show.':'Player marked as a no-show.'}[action]);});
 }
 // Render the selected card’s hole rows, half-round subtotals and total. Editable holes link back to scoring.
 function cardView(){
  const r=round(),c=card(),canEdit=canScore(r,c);
+ if(isAmbrose(r))return ambroseCard(r,c,canEdit);
  let rows='';
  for(let n=1;n<=18;n++){
  const v=result(r,c,n),flags=c.scores[n]?.flags.map(f=>nNames[f]).join(', ');
@@ -481,6 +500,7 @@ function cardView(){
 // Rank cards by round points. Show participation actions appropriate to the viewer, card status and round closure.
 function boardView(){
  const r=round(),entries=Object.entries(r.cards).map(([id,c])=>({id:+id,c,t:totals(r,c)})).sort((a,b)=>b.t.points-a.t.points);
+ if(isAmbrose(r))return ambroseBoard(r,entries);
  const rows=entries.map(({id,c,t})=>row([button(nameOf(id),'pid='+id+";go('Card')",'link'),esc(c.status),t.played,strokes(t,'raw'),strokes(t,'adj'),t.points])).join('');
  let actions='';
  for(const {id,c,t} of entries){
@@ -496,7 +516,7 @@ function boardView(){
 function seasonView(){
  if(!state.seasons.length)return '<h1>Season standings</h1><p>No seasons yet.</p>';
  const s=state.seasons.find(x=>x.id==sid)||state.seasons.find(x=>x.default)||state.seasons[0];sid=s.id;
- return '<h1>Season standings</h1><label>Season<select onchange="sid=+this.value;draw()">'+options(state.seasons,sid)+'</select></label>'+section(s.name,'<p>Title eligibility: '+s.minimum+' qualifying rounds of at least '+s.holes+' scored holes each.</p>'+seasonTable(s)) ;
+ return '<h1>Season standings</h1><label>Season<select onchange="sid=+this.value;draw()">'+options(state.seasons,sid)+'</select></label>'+section(s.name,'<p>'+modeLabel(s)+'</p><p>Title eligibility: '+s.minimum+' qualifying rounds of at least '+s.holes+' scored holes each.</p>'+seasonTable(s)) ;
 }
 // Provide the compact points-per-hole summary for the default season on the Rounds screen.
 function homeSeasonBoard(){
@@ -508,24 +528,38 @@ function homeSeasonBoard(){
 // Aggregate finished cards for the selected season. Qualifying rounds count towards eligibility separately.
 // Rank by the exact points-to-holes ratio, then format the display to two decimal places.
 function seasonTable(s,compact=false){
- const participants={};
+ const participants=new Map();
+ const ambrose=isAmbrose(s),fixed=ambrose&&s.standings==='fixed';
  for(const r of state.rounds.filter(x=>x.season===s.id))for(const [id,c] of Object.entries(r.cards)){
- if(c.status==='no-show'||c.status==='invited'||c.status==='withdrawn'&&!Object.keys(c.scores).length)continue;
- const p=participants[id]??={id,points:0,holes:0,finished:0,qual:0};
- if(c.status==='finished'){const t=totals(r,c);p.points+=t.points;p.holes+=t.played;p.finished++;if(t.played>=s.holes)p.qual++;}
+  if(c.status==='no-show'||c.status==='invited'||c.status==='withdrawn'&&!Object.keys(c.scores).length)continue;
+  if(ambrose&&c.status!=='finished')continue;
+  const group=r.groups?.[id];
+  const total=c.status==='finished'?totals(r,c):null;
+  const recipients=group?(fixed?[group.teamId]:Object.keys(group.members)):[id];
+  for(const recipient of recipients){
+   const name=fixed?(s.teams?.find(team=>team.id===recipient)?.name??group.name):nameOf(recipient);
+   if(!participants.has(recipient))participants.set(recipient,{name,points:0,holes:0,finished:0,qual:0});
+   const p=participants.get(recipient);
+   if(total){
+    p.points+=total.points;p.holes+=total.played;p.finished++;
+    if(total.played>=s.holes)p.qual++;
+   }
+  }
  }
  // Sort by cross multiplication to compare ratios without rounding. Players with scored holes appear first.
- const list=Object.values(participants).sort((a,b)=>Number(b.holes>0)-Number(a.holes>0)||b.points*a.holes-a.points*b.holes);
+ const list=[...participants.values()].sort((a,b)=>Number(b.holes>0)-Number(a.holes>0)||b.points*a.holes-a.points*b.holes);
  let rank=0,previous=null;
  const rows=list.map((p,i)=>{if(!previous||p.points*previous.holes!==previous.points*p.holes)rank=i+1;previous=p;
- const cells=[p.holes?rank:'—',esc(nameOf(p.id))];
+ const cells=[p.holes?rank:'—',esc(p.name)];
  if(!compact)cells.push(p.finished,p.qual,p.holes);
  cells.push(p.holes?(p.points/p.holes).toFixed(2):'—');
  if(!compact)cells.push(p.qual>=s.minimum?'Eligible':'Provisional');
  return row(cells);}).join('');
  if(!rows)return '<p>No standings yet for this season.</p>';
- const columns=compact?['Rank','Player','Pts/hole']:['Rank','Player','Rounds','Qualifying','Holes','Pts/hole','Eligibility'];
- return table(columns,rows);
+ const subject=fixed?'Team':'Player';
+ const columns=compact?['Rank',subject,'Pts/hole']:['Rank',subject,'Rounds','Qualifying','Holes','Pts/hole','Eligibility'];
+ const policy=ambrose?'<p>'+(fixed?'Fixed teams · Each finished team card counts once.':'Rotating groups · Players receive their group’s finished result once per round.')+'</p>':'';
+ return policy+(ambrose?ambroseTable('Ambrose season standings',columns,rows):table(columns,rows));
 }
 // Remember disclosure and scroll positions only while the History screen is active.
 const historyPanels = new Map();
@@ -548,8 +582,11 @@ function historyPanel(id, heading, content){
 }
 // List the viewer’s finished cards and leaderboards for all closed rounds.
 function historyView(){
- const mine=state.rounds.filter(r=>r.cards[state.me]?.status==='finished');
- const rows=mine.map(r=>{const t=totals(r,r.cards[state.me]);return row([button(r.course.name,'openRound('+r.id+','+state.me+",'Card')",'link'),today(r),t.played,strokes(t,'raw'),strokes(t,'adj'),t.points]);}).join('');
+ const mine=state.rounds.filter(r=>r.cards[ownCardId(r)]?.status==='finished');
+ const rows=mine.map(r=>{
+  const id=ownCardId(r),t=totals(r,r.cards[id]),label=r.course.name+(isAmbrose(r)?' · '+cardName(r,id):'');
+  return row([button(label,'openRound('+r.id+','+id+",'Card')",'link'),today(r),t.played,strokes(t,'raw'),strokes(t,'adj'),t.points]);
+ }).join('');
  return '<h1>History</h1>'+historyPanel('finished-cards','My finished rounds',rows?table(['Course','Date','Holes','Actual','Adjusted','Points'],rows):'No finished cards yet.')+historyPanel('final-boards','Final round leaderboards',state.rounds.filter(r=>r.closed).map(r=>'<p>'+button(r.course.name+' · '+today(r),'openRound('+r.id+','+state.me+",'Round board')",'link')+'</p>').join('')||'No closed rounds yet.');
 }
 // Render self-service fields or the administrator’s editor. Original values support conditional updates on save.
@@ -592,7 +629,7 @@ async function confirmCourseChange(previous,name){
 }
 // Render either season eligibility fields or all 18 course rows, including optional distance and coordinate fields.
 function recordFields(kind,record={}){
- if(kind==='season')return input('Season name','name','text',record.name)+input('Qualifying rounds required','minimum','number',record.minimum??1,'min="1" max="999"')+input('Minimum holes per qualifying round','holes','number',record.holes??9,'min="1" max="18"');
+ if(kind==='season')return input('Season name','name','text',record.name)+input('Qualifying rounds required','minimum','number',record.minimum??1,'min="1" max="999"')+input('Minimum holes per qualifying round','holes','number',record.holes??9,'min="1" max="18"')+seasonFormatFields(record);
  const fields=[['metres','m','Distance',1,1500],['par','p','Par',2,7],['si','s','Stroke index',1,18]];
  let html=input('Course name','name','text',record.name)+defaultSnapshot()+'<label class="inline"><input type="checkbox" name="makeDefault" '+(record.id && record.id===state.defaultCourse?'checked':'')+'> Set as default course</label><div class="holegrid"><b>Hole</b><b>Metres (optional)</b><b>Par</b><b>Index</b></div>';
  for(let i=0;i<18;i++){
@@ -644,14 +681,33 @@ document.addEventListener('submit',async e=>{
  try{
  
  if(formId==='register'){await send({action:'register',name:d.name,hcp:d.hcp.trim()===''?null:Number(d.hcp)});return;}
- if(formId==='newRound'){await send({action:'round',season:+d.season,course:+d.course,start:+d.start,players:data.getAll('p').map(id=>({id:+id,hcp:+d['h'+id]}))},out=>{rid=out.id;pid=state.me;hole=+d.start;page='Round board';});return;}
+ if(formId==='newRound'){
+  const season=state.seasons.find(s=>s.id===Number(d.season));
+  const players=data.getAll('p').map(id=>({id:+id,hcp:+d['h'+id]}));
+  if(!players.length){note('Choose at least one player.');return;}
+  const payload={action:'round',season:season.id,seasonRevision:season.revision,course:+d.course,start:+d.start,players};
+  if(isAmbrose(season)){startAmbroseSetup(payload,season);return;}
+  await send(payload,out=>{rid=out.id;pid=state.me;hole=+d.start;page='Round board';roundSetup=null;});return;
+ }
+ if(formId==='ambroseRound'){await finishAmbroseSetup(f);return;}
+ if(formId==='reviewGroups'){prepareGroupReview(f);return;}
+ if(formId==='confirmGroups'){await saveGroupReview(data);return;}
  // Creation has no ID or revision. An edit uses the version captured when the form opened.
  if(['editRecord','course','season'].includes(formId)){
   const edit=formId==='editRecord',kind=edit?editing.kind:formId;
   const payload={name:d.name,action:kind};
   if(edit)Object.assign(payload,{id:editing.record.id,revision:editing.record.revision});
   if(kind==='course')payload.holes=Array.from({length:18},(_,i)=>({par:+d['p'+(i+1)],metres:d['m'+(i+1)]?+d['m'+(i+1)]:null,latitude:d['latitude'+(i+1)]?Number(d['latitude'+(i+1)]):null,longitude:d['longitude'+(i+1)]?Number(d['longitude'+(i+1)]):null,si:+d['s'+(i+1)]}));
-  else Object.assign(payload,{minimum:+d.minimum,holes:+d.holes});
+  else{
+   const format=d.format??editing?.record.format??'individual';
+   Object.assign(payload,{minimum:+d.minimum,holes:+d.holes,format});
+   if(format==='ambrose'){
+    const standings=d.standings??editing?.record.standings??'rotating';
+    const ids=data.getAll('teamId');
+    const teams=data.getAll('teamName').flatMap((name,i)=>name.trim()||ids[i]?[{id:ids[i]?Number(ids[i]):null,name}]:[]);
+    Object.assign(payload,{standings,novelties:data.has('novelties'),teams});
+   }
+  }
   if(kind==='course'){
    const previous=Number(d.previousDefault)||null, selected=data.has('makeDefault');
    if(selected!==Boolean(edit && previous===payload.id)){

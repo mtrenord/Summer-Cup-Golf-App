@@ -59,3 +59,7 @@ On the scoring screen, the player picker remains a native select, with the playe
 ## Course discovery and administration
 
 The **Club administration** screen opens the course-search dialog. The Worker’s same-origin course endpoint checks the active administrator role before fetching provider results. Administrators can import directly, link, and refresh with side-by-side hole values. Round setup groups linked tees by the provider course and continues to use the local tee ID. [Course integration](golf-course-api.md)
+
+## Ambrose rounds
+
+The season determines whether round setup opens **Set up groups**. The server validates each roster assignment, saves the group and handicap snapshots, and uses group IDs for the shared cards. The browser reuses the Stableford calculation for group scoring, then displays group scorecards and team or player season standings. [Ambrose scoring guide](scoring.md#ambrose-stableford)

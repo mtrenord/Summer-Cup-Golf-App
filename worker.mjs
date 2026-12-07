@@ -80,17 +80,19 @@ async function getState(db,me){
  for(const rec of records.results)types[rec.kind].push({...JSON.parse(rec.body),id:rec.id,revision:rec.revision});
  // The oldest season becomes the default when no explicit season setting exists.
  const def=settings.results.find(x=>x.k==='season')?.value??types.season.at(-1)?.id;
- for(const s of types.season)s.default=s.id===def;
+ for(const s of types.season){s.default=s.id===def;s.format=seasonFormat(s);}
  // Correction reasons are retained for administration and never needed on the board.
- for(const r of types.round){activateStartingCards(r);delete r.corrections;}
+ for(const r of types.round){activateStartingCards(r);delete r.corrections;delete r.groupChanges;r.format??='individual';}
  const queue=me.admin?{registrations:(await db.prepare('SELECT id,email,name,hcp,submitted FROM registrations ORDER BY submitted,id').all()).results}:{};
  return {...queue,defaultCourse:settings.results.find(x=>x.k==='course')?.value,me:me.id,players:p.results,courses:types.course,seasons:types.season,rounds:types.round};
 }
 // Validate and mutate one card within a round loaded by the caller. Update versions and derive when the round closes.
 function updateCard(r,me,d){
- const target=d.player,manager=me.admin||me.id===r.creator,own=me.id===target;
+ const target=d.player,manager=me.admin||me.id===r.creator;
+ const ambrose=r.format==='ambrose';
+ const own=ambrose?Object.hasOwn(r.groups[target]?.members??{},me.id):me.id===target;
  if(d.action==='join'){
-  check(own&&!r.closed,'You can only join an open round for yourself.');
+  check(!ambrose&&own&&!r.closed,'You can only join an open individual round for yourself.');
   if(!r.cards[target])r.cards[target]={hcp:me.hcp,status:'invited',scores:{},version:0};
   if(r.cards[target].status==='playing')return;
  }
@@ -98,16 +100,21 @@ function updateCard(r,me,d){
  check(c,'Player is not in this round.');
  check(c.version===d.version,'This card changed. Review the latest scores and try again.');
  // An existing participant may mark another player’s open card. Manager-only corrections apply to finished cards.
- const participant=['playing','finished'].includes(r.cards[me.id]?.status);
+ const participant=ambrose?own:['playing','finished'].includes(r.cards[me.id]?.status);
  const canEnterScore=!r.closed&&participant&&c.status==='playing';
  if(d.action==='score'){
   const finished=c.status==='finished';
-  check(finished?manager:canEnterScore,'Score entry is unavailable.');
+  check(finished?manager&&(!ambrose||own):canEnterScore,'Score entry is unavailable.');
   const n=integer(d.hole,1,18),before=c.scores[n]??null,s=d.score;
+  if(ambrose){
+   c.started=true;
+   (c.lastEditors??={})[n]=me.id;
+  }
   if(s===null)delete c.scores[n];
   else{
    if(s.raw!=='P')integer(s.raw,1,99);
    check(Array.isArray(s.flags)&&s.flags.every(f=>['A','D','L'].includes(f))&&new Set(s.flags).size===s.flags.length,'Invalid novelty.');
+   check(!ambrose||r.ambrose.novelties||s.flags.length===0,'Novelties are off for this round.');
    check(s.raw!=='P'||!s.flags.length,'A pick-up cannot use a novelty.');
    check(!s.flags.includes('D')||r.course.holes[n-1].par===3,'Driver is only available on a par 3.');
    // Enforce novelty limits on the stored card apart from the hole being replaced.
@@ -127,7 +134,7 @@ function updateCard(r,me,d){
  }else if(d.action==='absent'){
   check(manager&&c.status==='playing'&&!Object.keys(c.scores).length,'Only an active player with no scores can be marked as a no-show.');c.status='no-show';
  }else if(d.action==='withdraw'){
-  check((manager||own)&&['playing','invited'].includes(c.status),'Cannot withdraw this player.');c.status='withdrawn';
+  check((manager||(!ambrose&&own))&&['playing','invited'].includes(c.status),'Cannot withdraw this player.');c.status='withdrawn';
  }else throw Error('Unknown action.');
  c.version++;
  r.closed=Object.values(r.cards).every(p=>['finished','withdrawn','no-show'].includes(p.status));
@@ -233,7 +240,9 @@ async function action(db,me,d){
  }
  // Save qualification thresholds for a season. Standings apply these to finished cards when rendered.
  case 'season':
-  return saveClubRecord(db,d,{name:label(d.name),minimum:integer(d.minimum,1,999),holes:integer(d.holes,1,18)});
+  return saveSeason(db,d);
+ case 'reassignGroups':
+  return reassignAmbroseGroups(db,me,d);
  // Switch the default course only if the stored setting still matches the one the administrator reviewed.
  case 'defaultCourse':{
   await getRecord(db,'course',d.id);
@@ -246,15 +255,29 @@ async function action(db,me,d){
  // Snapshot the course and starting handicaps. Check the selected roster inside the insert to exclude inactive players atomically.
  case 'round':{
   const course=await getRecord(db,'course',d.course);delete course.revision;
-  await getRecord(db,'season',d.season);
+  const season=await getRecord(db,'season',d.season);
+  if(d.seasonRevision!==undefined)check(season.revision===d.seasonRevision,'The season changed. Review the round setup again.');
   check(Array.isArray(d.players)&&d.players.length,'Choose at least one player.');
-  const cards={};for(const p of d.players){check(Number.isInteger(p.id),'Unknown player.');cards[p.id]={hcp:integer(p.hcp,-18,54),status:'playing',scores:{},version:0};}
-  const round={creator:me.id,stamp:Math.floor(Date.now()/1000),closed:false,course,season:d.season,start:integer(d.start,1,18),cards};
+  const players={};
+  for(const p of d.players){
+   integer(p.id,1,Number.MAX_SAFE_INTEGER);
+   check(!Object.hasOwn(players,p.id),'Select each player only once.');
+   players[p.id]={hcp:integer(p.hcp,-18,54),status:'playing',scores:{},version:0};
+  }
+  const format=seasonFormat(season);
+  const round={creator:me.id,stamp:Math.floor(Date.now()/1000),closed:false,course,season:d.season,start:integer(d.start,1,18),format,cards:players};
+  if(format==='ambrose'){
+   round.groups=createAmbroseGroups(season,players,d.groups);
+   round.ambrose={standings:season.standings,novelties:season.novelties,handicapRule:'sum-divided-by-twice-group-size'};
+   round.cards=Object.fromEntries(Object.entries(round.groups).map(([id,g])=>
+    [id,{hcp:groupHandicap(g.members),status:'playing',scores:{},version:0}]));
+  }
   const saved=await db.prepare(`INSERT INTO records(kind,body) SELECT 'round',?
-   WHERE NOT EXISTS (SELECT 1 FROM json_each(?) AS selection
+   WHERE EXISTS(SELECT 1 FROM records WHERE kind='season' AND id=? AND revision=?)
+   AND NOT EXISTS (SELECT 1 FROM json_each(?) AS selection
    LEFT JOIN players ON players.id=CAST(selection.key AS INTEGER) WHERE players.active IS NOT 1)`)
-   .bind(JSON.stringify(round),JSON.stringify(cards)).run();
-  check(saved.meta.changes,'Choose only active players for this round.');
+   .bind(JSON.stringify(round),season.id,season.revision,JSON.stringify(players)).run();
+  check(saved.meta.changes,'The season changed. Review it and choose only active players for this round.');
   return saved.meta.last_row_id;
  }
  // Apply card actions using both per-card versions and the entire round’s revision. Retry only while the target card remains current.

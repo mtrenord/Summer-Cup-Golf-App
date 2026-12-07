@@ -6,7 +6,7 @@ The Worker expects identities established by Sites. The platform supplies a site
 
 | Method and path | Caller | Result and side effects |
 | --- | --- | --- |
-| `GET /`, `GET /app.js`, `GET /course-tools.js`, `GET /style.css` | Anyone who can reach the Site | Embedded assets with their content types, `Cache-Control: no-cache` and `X-Content-Type-Options: nosniff`. The public shell loads before club data. |
+| `GET /`, `GET /app.js`, `GET /course-tools.js`, `GET /ambrose-ui.js`, `GET /style.css` | Anyone who can reach the Site | Embedded assets with their content types, `Cache-Control: no-cache` and `X-Content-Type-Options: nosniff`. The public shell loads before club data. |
 | `GET /course-api`, `POST /course-api` | Active club administrators. | Looks up courses and tees, previews or applies local imports and refreshes, and supports confirmed upstream writes. |
 | `GET /state` | Authenticated identity | Member snapshot or limited registration status. The request may link an active unlinked roster entry with a matching verified email. The first authorised member read can seed courses. |
 | `POST /action` | Authenticated identity. An active member is required except when registering. | Validates a JSON command, saves it and returns an ID when applicable. |
@@ -69,6 +69,12 @@ The last active administrator cannot be deactivated. Roster email validation tri
 | `absent` | `id`, `player`, `version` | A round manager can mark a playing card that has no scores as no-show. |
 
 The card version protects the editor’s target card. The enclosing record revision protects other cards from a race on the same round. When a round write collides, the Worker reloads and retries, up to five attempts. If the target card’s version has changed, the action fails and the client reloads.
+
+### Ambrose commands
+
+The administrator’s `season` command accepts `format`, and for Ambrose it accepts `standings`, `novelties` and `teams`. New fixed teams are supplied with a name and no ID. Keep an existing team’s ID when editing its name. The selected formats lock when a round exists.
+
+The `round` command accepts `seasonRevision` and an array of groups for Ambrose seasons. Each group supplies its `players` IDs plus a `name` for rotating groups or a stable `teamId` for fixed teams. The Worker verifies the roster partition and calculates each handicap. Group score commands use the group ID in the existing `player` field and require the shared card version and group membership. Late `reassignGroups` commands use `id`, `revision` and an `assignments` object keyed by group ID. Changes to an affected scoring group require an administrator, a reason and `confirmed: true`.
 
 ## Registration email tools
 

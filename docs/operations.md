@@ -53,6 +53,7 @@ The code controls the queue, message content and authorization. The schedule and
 
 | Change | Start here |
 | --- | --- |
+| Ambrose group rules, reassignment and standings | [Server rules](../ambrose.mjs), [Ambrose screens](../ambrose-ui.js), and the season table in [app.js](../app.js). |
 | Handicap shots or Stableford formula | `shots`, `result` and the displays that use `totals` in [app.js](../app.js). |
 | Novelty names, usage rules and button states | `nNames`, `usedNoveltyHole`, `showNoveltyUse` and `scoreView` in [app.js](../app.js), validation in `updateCard` in [worker.mjs](../worker.mjs), and the novelty styles in [style.css](../style.css). Keep client and server rules aligned. |
 | Default course or season | `setupView`, `defaultSnapshot`, and the Admin forms in [app.js](../app.js). The Worker validates default changes and `getState` projects them to the browser. |

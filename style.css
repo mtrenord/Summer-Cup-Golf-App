@@ -145,3 +145,9 @@ input,select{color:#192f3d;accent-color:#203549}
 /* Keep long course and season names within the admin dropdowns on narrow screens. */
 #chooseCourse label,#chooseSeason label{grid-template-columns:minmax(0,1fr)}
 #chooseCourse select,#chooseSeason select{min-width:0;width:100%}
+
+/* Wrap long group names and keep shared scorecard tables keyboard-scrollable. */
+.player-line .group-scoring-name{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.scroll[tabindex]:focus-visible{outline:3px solid #4784ae;outline-offset:2px}
+#ambroseRound fieldset,#reviewGroups fieldset{min-width:0}
+#ambroseRound select,#reviewGroups select,#editRecord select[name=format],#editRecord select[name=standings]{min-width:0;width:100%}
