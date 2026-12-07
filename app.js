@@ -211,7 +211,7 @@ function helpView(){
    <p>The leaderboard below <b>Active rounds</b> shows the default season. Select <b>View full standings</b> for details or open <b>☰ → Season</b> to choose another season.</p>
    <p><b>☰ → Season</b> ranks players by points per scored hole across their finished cards. For example, 12 points across 6 scored holes gives 2.00 points per hole. A zero-point hole counts in the six. The eligibility rule above the table tells you how many qualifying rounds you need and the minimum holes per qualifying round.</p>
    <p>Under <b>☰ → History</b>, open <b>My finished rounds</b> to see your own finished cards, or <b>Final round leaderboards</b> to see closed rounds.</p>`),
-  topic('Score and view an Ambrose round', `<p>Each group shares one card. Enter your group’s gross strokes or pickup for each hole. The scoring screen shows the group handicap, points and who last edited the current hole. Use <b>Finish group card</b> to submit the card for season standings.</p><p>The round leaderboard lists each group and its members. Open a group scorecard to see gross strokes, handicap shots, net strokes and Stableford points. <b>History</b> lists your finished group cards.</p>`),
+  topic('Score and view an Ambrose round', `<p>Each group shares one card. Use <b>Scoring for</b> to enter gross strokes or a pickup for any playing group in your round. The current hole stays selected when you switch. You can finish your own group’s card. The scoring screen shows the group handicap, points and who last edited the current hole. Use <b>Finish group card</b> to submit the card for season standings.</p><p>The round leaderboard lists each group and its members. Open a group scorecard to see gross strokes, handicap shots, net strokes and Stableford points. <b>History</b> lists your finished group cards.</p>`),
   topic('Dismiss messages', `<p>Tap <b>×</b> beside a message to dismiss it and stay on the same screen. You can also focus <b>Dismiss message</b> with the keyboard and press <b>Enter</b> or <b>Space</b>. If the app is offline, scoring resumes when it reconnects and loads the latest saved scores.</p>`)
  ];
  const adminHelp=admin()? '<h2>Club administration</h2>'+
@@ -234,7 +234,7 @@ function roundsView(){
  return '<h1>Rounds</h1>'+setup+button('Create round',"roundSetup=null;go('New round')",'primary')+section('Active rounds',active.map(r=>{
  const id=ownCardId(r),c=r.cards[id];let a=button('Leaderboard','openRound('+r.id+','+id+",'Round board')");
  if(!isAmbrose(r)&&(!c||c.status==='invited'))a+=button('Join round','join('+r.id+')','primary');
- if(c?.status==='playing')a+=button('Resume scoring','openRound('+r.id+','+id+",'Score')",'primary');
+ if(isAmbrose(r)?canOpenGroupScoring(r):c?.status==='playing')a+=button('Resume scoring','openRound('+r.id+','+id+",'Score')",'primary');
  if(c?.status==='finished')a+=button(isAmbrose(r)?'Group scorecard':'My card','openRound('+r.id+','+id+",'Card')");
  return '<section><h3>'+esc(r.course.name)+'</h3><p>'+today(r)+' · '+modeLabel(r)+' · Started by '+esc(nameOf(r.creator))+' · Start on '+r.start+'</p><div class="row">'+a+'</div></section>';
  }).join('')||'<p>No active rounds.</p>')+homeSeasonBoard();
@@ -301,15 +301,17 @@ function updateRoundSetupLabel(form){
 function join(id){rid=id;pid=state.me;const r=round();send({action:'join',id,player:pid,version:card()?.version??0},()=>{page='Score';hole=r.start;});}
 // Map the stored novelty codes to the names shared by scoring and scorecards.
 const nNames={A:'Asterisk',D:'Par 3 Driver',L:'Lefty/Righty'};
-// Treat playing and finished members as round participants. A finished player may mark other active cards.
-const participates = r => ['playing','finished'].includes(r.cards[state.me]?.status);
+// A playing or finished card qualifies its player or group members to mark open cards.
+const participates = r => ['playing','finished'].includes(r.cards[ownCardId(r)]?.status);
 // Match the Worker’s scoring rules for active cards and manager corrections to finished cards.
-const canScore = (r,c,id=pid) => {
- if(isAmbrose(r))return ownCardId(r)===Number(id)&&(c.status==='finished'?manager(r):!r.closed&&c.status==='playing');
- return c.status==='finished'?manager(r):!r.closed&&participates(r)&&c.status==='playing';
-};
+const canScore = (r,c,id=pid) => c.status==='finished'
+ ?manager(r)&&(!isAmbrose(r)||ownCardId(r)===Number(id))
+ :!r.closed&&participates(r)&&c.status==='playing';
 // Change the active card while leaving the current round and hole selected.
-function selectScoringPlayer(player){pid=player;draw();}
+function selectScoringPlayer(player){
+ pid=player;draw();
+ if(isAmbrose(round()))document.querySelector('#scoring .player-picker select')?.focus();
+}
 // Prefer the current course’s valid green coordinates, falling back to the snapshot if the course is absent.
 function selectedGreen(){
  const course=state.courses.find(c=>c.id===round().course.id) || round().course;
@@ -428,7 +430,7 @@ function scoreView(){
    </div>
    <section id="scoring">
      ${editable?'':'<p>Score entry is unavailable for this card.</p>'}
-     <div class="player-line">${isAmbrose(r)?'<strong class="group-scoring-name">Group: '+esc(cardName(r,pid))+'</strong>':'<label class="player-picker"><span aria-hidden="true">'+esc(nameOf(pid))+'</span><select aria-label="Scoring for" onchange="selectScoringPlayer(+this.value)">'+options(Object.keys(r.cards).map(id=>({id,name:nameOf(id)})),pid)+'</select></label>'}<strong aria-label="Round handicap ${c.hcp}">HC ${c.hcp}</strong></div>
+     <div class="player-line"><label class="player-picker${isAmbrose(r)?' group-scoring-name':''}"><span aria-hidden="true">${isAmbrose(r)?'Group: ':''}${esc(cardName(r,pid))}</span><select aria-label="Scoring for" onchange="selectScoringPlayer(+this.value)">${options(Object.keys(r.cards).map(id=>({id,name:cardName(r,id)})),pid)}</select></label><strong aria-label="Round handicap ${c.hcp}">HC ${c.hcp}</strong></div>
      ${isAmbrose(r)&&c.lastEditors?.[hole]?'<p>Last edited by '+esc(nameOf(c.lastEditors[hole]))+'</p>':''}
      <div class="stepper">${step('Decrease strokes','minus','−')}<div><b>${v?v.raw:'—'}</b><small>Actual strokes</small></div>${step('Increase strokes','plus','+')}</div>
      <div class="score-stats"><div><span class="shots-label">Shots<button class="stroke-info" type="button" aria-label="Hole stroke index" aria-haspopup="dialog" onclick="showStrokeIndex()">ⓘ</button></span><b>${shots(c.hcp,h.si)}</b></div><div>Hole points<b>${holePointsDisplay(v)}</b></div><button class="total-points" type="button" aria-label="Total points ${totalPoints}, open scorecard" title="Open scorecard" onclick="go('Card')">Total points<b>${totalPoints}</b></button></div>
@@ -438,7 +440,7 @@ function scoreView(){
      <span id="novelty-used-nine" hidden>Already used on this nine</span>
      <span id="novelty-used-round" hidden>Already used this round</span>
    </section>
-   <div class="round-links">${button('Live leaderboard',"go('Round board')")}${editable&&c.status==='playing'?button(isAmbrose(r)?'Finish group card':pid===state.me?'Finish my card':'Finish '+nameOf(pid)+'’s card',"changeStatus('finish',"+pid+")",'',locked):''}</div>
+   <div class="round-links">${button('Live leaderboard',"go('Round board')")}${editable&&c.status==='playing'&&(!isAmbrose(r)||pid===ownCardId(r))?button(isAmbrose(r)?'Finish group card':pid===state.me?'Finish my card':'Finish '+nameOf(pid)+'’s card',"changeStatus('finish',"+pid+")",'',locked):''}</div>
  </div>`;
 }
 // Convert a scoring control into a replacement score, pickup, novelty toggle or deletion.

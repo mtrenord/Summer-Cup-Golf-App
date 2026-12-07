@@ -4,6 +4,7 @@
 let roundSetup, groupEdit, groupReview;
 const isAmbrose=r=>r?.format==='ambrose';
 const ownCardId=r=>isAmbrose(r)?Number(Object.keys(r.groups).find(id=>Object.hasOwn(r.groups[id].members,state.me))??0):state.me;
+const canOpenGroupScoring=r=>!r.closed&&participates(r)&&Object.values(r.cards).some(c=>c.status==='playing');
 const cardName=(r,id)=>isAmbrose(r)?r.groups[id]?.name??'':nameOf(id);
 const groupMembers=group=>Object.keys(group.members).map(nameOf).join(', ');
 const modeLabel=s=>s.format==='ambrose'?'Ambrose Stableford':'Individual Stableford';
@@ -187,7 +188,7 @@ function ambroseBoard(r,entries){
   return row([rank,button(cardName(r,id),'pid='+id+";go('Card')",'link'),esc(groupMembers(r.groups[id])),t.played,t.points,esc(c.status)]);
  }).join('');
  const own=ownCardId(r);
- const resume=own&&canScore(r,r.cards[own],own)&&!r.closed?button('Open group scoring','pid='+own+";go('Score')",'primary'):'';
+ const resume=canOpenGroupScoring(r)?button('Open group scoring','pid='+own+";go('Score')",'primary'):'';
  const manage=manager(r)&&!r.closed?button('Edit group assignments','openGroupEdit()'):'';
  const actions=!manager(r)||r.closed?'':entries.filter(({c})=>c.status==='playing').map(({id,t})=>
   (!t.played?button('No-show · '+cardName(r,id),"changeStatus('absent',"+id+")"):'')+

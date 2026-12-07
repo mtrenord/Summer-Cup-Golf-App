@@ -74,7 +74,7 @@ The card version protects the editor’s target card. The enclosing record revis
 
 The administrator’s `season` command accepts `format`, and for Ambrose it accepts `standings`, `novelties` and `teams`. New fixed teams are supplied with a name and no ID. Keep an existing team’s ID when editing its name. The selected formats lock when a round exists.
 
-The `round` command accepts `seasonRevision` and an array of groups for Ambrose seasons. Each group supplies its `players` IDs plus a `name` for rotating groups or a stable `teamId` for fixed teams. The Worker verifies the roster partition and calculates each handicap. Group score commands use the group ID in the existing `player` field and require the shared card version and group membership. Late `reassignGroups` commands use `id`, `revision` and an `assignments` object keyed by group ID. Changes to an affected scoring group require an administrator, a reason and `confirmed: true`.
+The `round` command accepts `seasonRevision` and an array of groups for Ambrose seasons. Each group supplies its `players` IDs plus a `name` for rotating groups or a stable `teamId` for fixed teams. The Worker verifies the roster partition and calculates each handicap. Group score commands use the group ID in the existing `player` field and require the selected card version and membership in a playing or finished group in that round. Finished-card corrections retain their administrator or creator and group membership requirements. Finishing a card requires membership in that group. Late `reassignGroups` commands use `id`, `revision` and an `assignments` object keyed by group ID. Changes to an affected scoring group require an administrator, a reason and `confirmed: true`.
 
 ## Registration email tools
 

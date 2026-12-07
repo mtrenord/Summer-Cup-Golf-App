@@ -593,6 +593,7 @@ try{
 console.log('Passed admin-only GolfCourseAPI access, retired request routes, search cache, tee validation, direct import, refresh and provider confirmations.');
 
 // Ambrose rounds use one versioned card per group and preserve each format's standings.
+await call('owner',{action:'player',name:'Spectator',email:'spectator@example.org',hcp:12});
 const memberIds=[owner,sam,jo];
 await call('owner',{action:'season',name:'Forbidden rewrite',id:season,revision:(await call('owner')).seasons.find(s=>s.id===season).revision,
  minimum:1,holes:1,format:'ambrose'},true);
@@ -611,7 +612,7 @@ assert.deepEqual(Object.values(originalGroupRound.cards).map(c=>c.hcp),[1,-1]);
 assert.equal(originalGroupRound.ambrose.novelties,false);
 const markGroup=(actor,group,version,hole,raw,flags=[],fail=false,email)=>call(actor,
  {action:'score',id:groupRound,player:group,version,hole,score:{raw,flags}},fail,email);
-assert.match((await markGroup('jo',1,0,1,4,[],true,'joseph@example.org')).error,/unavailable/);
+assert.match((await markGroup('spectator',1,0,1,4,[],true)).error,/unavailable/);
 assert.match((await markGroup('owner',1,0,1,4,['A'],true)).error,/Novelties are off/);
 await markGroup('owner',1,0,1,3);
 assert.match((await markGroup('sam',1,0,2,4,[],true)).error,/card changed/i);
@@ -631,11 +632,12 @@ assert.equal(revised.cards[1].version,3);
 assert.deepEqual(revised.cards[1].scores,reviewed.cards[1].scores);
 assert.equal(revised.groupChanges,undefined);
 assert.equal(JSON.parse(sql.prepare('SELECT body FROM records WHERE id=?').get(groupRound).body).groupChanges[0].reason,'Corrected scorecard lineup');
-assert.match((await markGroup('sam',1,3,3,4,[],true)).error,/unavailable/);
+assert.match((await call('sam',{action:'finish',id:groupRound,player:1,version:3},true)).error,/cannot finish/);
 await markGroup('sam',2,1,1,3);
 await call('jo',{action:'finish',id:groupRound,player:1,version:3},false,'joseph@example.org');
 await call('sam',{action:'finish',id:groupRound,player:2,version:2});
 assert.equal((await groupSnap()).closed,true);
+assert.match((await markGroup('owner',2,3,1,4,[],true)).error,/unavailable/);
 assert.match((await call('owner',{...reassign,revision:(await groupSnap()).revision,confirmed:true,reason:'Too late'},true)).error,/open Ambrose/);
 const {id:fixedSeason}=await call('owner',{action:'season',name:'Team Trophy',minimum:1,holes:1,format:'ambrose',standings:'fixed',novelties:true,
  teams:[{name:'Owls'},{name:'Hawks'}]});
@@ -644,7 +646,16 @@ const teamRound={...ambroseRound,season:fixedSeason,groups:[{teamId:fixed.teams[
 assert.match((await call('owner',{...teamRound,groups:teamRound.groups.map(g=>({...g,teamId:fixed.teams[0].id}))},true)).error,/different season team/);
 const {id:fixedRound}=await call('owner',teamRound);
 await call('sam',{action:'score',id:fixedRound,player:1,version:0,hole:1,score:{raw:3,flags:['A']}});
+await call('sam',{action:'score',id:fixedRound,player:2,version:0,hole:1,score:{raw:5,flags:[]}});
+const savedCrossGroup=(await call('owner')).rounds.find(r=>r.id===fixedRound);
+assert.deepEqual(savedCrossGroup.cards[1].scores[1],{raw:3,flags:['A']});
+assert.deepEqual(savedCrossGroup.cards[2].scores[1],{raw:5,flags:[]});
+assert.equal(savedCrossGroup.cards[2].lastEditors[1],sam);
+assert.match((await call('sam',{action:'score',id:fixedRound,player:2,version:0,hole:1,score:{raw:6,flags:[]}},true)).error,/card changed/i);
+assert.match((await call('sam',{action:'finish',id:fixedRound,player:2,version:1},true)).error,/cannot finish/);
 await call('owner',{action:'finish',id:fixedRound,player:1,version:1});
+await call('sam',{action:'score',id:fixedRound,player:2,version:1,hole:2,score:{raw:'P',flags:[]}});
+assert.match((await call('jo',{action:'score',id:fixedRound,player:1,version:2,hole:1,score:{raw:4,flags:[]}},true,'joseph@example.org')).error,/unavailable/);
 context.st=await call('owner');
 vm.runInContext('state=st;rid='+groupRound+';pid=1;hole=1',context);
 const groupBoard=vm.runInContext('boardView()',context);
@@ -664,4 +675,4 @@ assert.match(rotating,/<td>Joseph<\/td><td>1<\/td><td>1<\/td><td>2<\/td>/);
 const fixedBoard=vm.runInContext('seasonTable(state.seasons.find(s=>s.id==='+fixedSeason+'))',context);
 assert.match(fixedBoard,/<td>Owls<\/td><td>1<\/td><td>1<\/td>/);
 assert.doesNotMatch(fixedBoard,/<td>Hawks<\/td>/);
-console.log('Passed Ambrose group validation, signed handicaps, shared scoring, stale edits, reassignment, scorecards, ties and both season standings modes.');
+console.log('Passed Ambrose group validation, cross-group scoring, finishing permissions, stale edits, reassignment, scorecards, ties and both season standings modes.');

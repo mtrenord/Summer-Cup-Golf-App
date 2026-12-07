@@ -99,8 +99,9 @@ function updateCard(r,me,d){
  const c=r.cards[target];
  check(c,'Player is not in this round.');
  check(c.version===d.version,'This card changed. Review the latest scores and try again.');
- // An existing participant may mark another player’s open card. Manager-only corrections apply to finished cards.
- const participant=ambrose?own:['playing','finished'].includes(r.cards[me.id]?.status);
+ // Both formats let players with active or finished cards mark another open card in their round.
+ const participantCard=ambrose?Object.keys(r.groups).find(id=>Object.hasOwn(r.groups[id].members,me.id)):me.id;
+ const participant=['playing','finished'].includes(r.cards[participantCard]?.status);
  const canEnterScore=!r.closed&&participant&&c.status==='playing';
  if(d.action==='score'){
   const finished=c.status==='finished';
@@ -129,7 +130,7 @@ function updateCard(r,me,d){
  }else if(d.action==='join'){
   check(own&&c.status==='invited','Cannot join this card.');c.status='playing';
  }else if(d.action==='finish'){
-  check(canEnterScore,'You cannot finish this card.');
+  check(canEnterScore&&(!ambrose||own),'You cannot finish this card.');
   check(Object.keys(c.scores).length,'Score at least one hole before finishing.');c.status='finished';
  }else if(d.action==='absent'){
   check(manager&&c.status==='playing'&&!Object.keys(c.scores).length,'Only an active player with no scores can be marked as a no-show.');c.status='no-show';
