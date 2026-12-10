@@ -242,7 +242,7 @@ function helpView(){
   topic('Read leaderboards and find past rounds', `<p><b>Live leaderboard</b> ranks players by total round points. Tap a player’s name to see their card. A finished card counts towards the season as soon as it’s confirmed, even while the round is still open.</p>
    <p>The leaderboard below <b>Active rounds</b> shows the default season. Select <b>View full standings</b> for details or open <b>☰ → Season</b> to choose another season.</p>
    <p><b>☰ → Season</b> ranks players by points per scored hole across their finished cards. For example, 12 points across 6 scored holes gives 2.00 points per hole. A zero-point hole counts in the six. The eligibility rule above the table tells you how many qualifying rounds you need and the minimum holes per qualifying round.</p>
-   <p>From <b>☰ → Season</b>, choose a season and open a round under <b>Round history</b>. Tap a player or group on the round leaderboard to see their scorecard. <b>Back to season rounds</b> takes you back to the same place in the list.</p>
+   <p>From <b>☰ → Season</b>, choose a season and open a round under <b>Round history</b>. The list shows the players or groups and their members. Tap a player or group on the round leaderboard to see their scorecard. <b>Back to season rounds</b> takes you back to the same place in the list.</p>
    <p>Under <b>☰ → History</b>, open <b>My finished rounds</b> to see your own finished cards, or <b>Final round leaderboards</b> to see closed rounds.</p>`),
   topic('Score and view an Ambrose round', `<p>Each group shares one card. Use <b>Scoring for</b> to enter gross strokes or a pickup for any playing group in your round. The current hole stays selected when you switch. You can finish your own group’s card. The scoring screen shows the group handicap, points and who last edited the current hole. Use <b>Finish group card</b> to submit the card for season standings.</p><p>The round leaderboard lists each group and its members. Open a group scorecard to see gross strokes, handicap shots, net strokes and Stableford points. <b>History</b> lists your finished group cards.</p>`),
   topic('Play Ambrose and track selected drives', `<p>Everyone tees off. Choose the best shot and place the other balls within one handspan of the selected ball. Repeat until holed. Play from the same hazard when the selected ball is in a hazard. On the green, mark the selected ball and play from its marked position.</p><p>Use <b>Selected drive</b> to record whose tee shot the team used. A drive counts once the hole has a gross score or a pickup. The drive tally shows how many each player still needs before finishing. The round leaderboard shows which teams may take a fourth putt. Any member of an eligible team may take it.</p>`),
@@ -564,9 +564,21 @@ function seasonRoundHistory(season){
  if(!rounds.length)return section('Round history','<p>No rounds recorded for this season.</p>');
  const rows=rounds.map(r=>'<li id="season-round-'+r.id+'">'+
   button(r.course.name+' · '+today(r),'openRound('+r.id+','+ownCardId(r)+',"Round board")','link')+
-  '<p>'+esc(modeLabel(r))+' · '+(r.closed?'Final':'Live')+'</p></li>').join('');
+  '<p>'+esc(modeLabel(r))+' · '+(r.closed?'Final':'Live')+'</p>'+roundHistoryParticipants(r)+'</li>').join('');
  return section('Round history','<div id="season-round-list" class="season-round-list" data-season="'+season.id+
   '" role="region" aria-label="Season round history" tabindex="0"><ul>'+rows+'</ul></div>');
+}
+// List playing and finished entries, plus withdrawals with a hole already scored.
+function roundHistoryParticipants(r){
+ const eligible=Object.entries(r.cards).filter(([id,c])=>!r.unjoinedCards?.includes(id)&&
+  (c.status==='playing'||c.status==='finished'||(c.status==='withdrawn'&&Object.keys(c.scores).length)));
+ if(isAmbrose(r)&&eligible.length)return eligible.map(([id])=>{
+  const group=r.groups[id],members=groupMembers(group);
+  return '<p class="round-history-people"><strong>'+esc(group.name)+'</strong>'+
+   (members?' · '+esc(members):'')+'</p>';
+ }).join('');
+ const names=eligible.map(([id])=>nameOf(id)).filter(Boolean);
+ return '<p class="round-history-people">'+(names.length?esc(names.join(', ')):'No participants recorded.')+'</p>';
 }
 // Provide the compact points-per-hole summary for the default season on the Rounds screen.
 function homeSeasonBoard(){

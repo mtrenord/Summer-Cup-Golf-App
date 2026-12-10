@@ -59,7 +59,7 @@ A round manager can open a finished card through its leaderboard or available hi
 
 ## Browse a season’s rounds
 
-Open **Season**, choose a season, then select a live or final round under **Round history**. The list starts with the newest rounds. From the leaderboard, choose any player or group to view its scorecard. **Back to season rounds** returns to the selected season and the same position in the list. Scorecards use their original round snapshots and standard editing permissions.
+Open **Season**, choose a season, then select a live or final round under **Round history**. The list starts with the newest rounds and shows each round’s players or groups and members. It includes active participants before they score and withdrawn entries with recorded scores. No-shows and unjoined invitees are omitted. From the leaderboard, choose any player or group to view its scorecard. **Back to season rounds** returns to the selected season and the same position in the list. Scorecards use their original round snapshots and standard editing permissions.
 
 ## Ambrose Stableford
 

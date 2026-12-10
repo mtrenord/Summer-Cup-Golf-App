@@ -30,7 +30,7 @@ Admin POST commands include `preview` and `save` for a local course, and `provid
 A member snapshot contains `me`, the current player ID, and arrays named `players`, `courses`, `seasons`, and `rounds`. `defaultCourse` is omitted when the setting is missing and can be null when it was cleared. The selected default season carries `default: true`.
 
 - Roster entries expose `id`, `name`, `hcp`, `admin`, and `active`. Only administrators receive the roster `email` field and the pending `registrations` array. A pending entry contains `id`, `email`, `name`, `hcp` and `submitted`.
-- Course, round, and season entries include their stored body plus the record ID and revision. The Worker removes the round’s correction journal from responses.
+- Course, round, and season entries include their stored body plus the record ID and revision. The Worker removes the round’s correction journal from responses and can include `unjoinedCards` for round history when legacy invitations have no scores.
 - Non-members receive `{registration: "unregistered", email}` or `{registration: "pending", email}`. Inactive players receive only `{registration: "inactive"}`. These are successful state reads for rendering the correct access view.
 
 ## Registration and profiles

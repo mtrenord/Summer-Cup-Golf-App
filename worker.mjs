@@ -82,7 +82,12 @@ async function getState(db,me){
  const def=settings.results.find(x=>x.k==='season')?.value??types.season.at(-1)?.id;
  for(const s of types.season){s.default=s.id===def;s.format=seasonFormat(s);}
  // Correction reasons are retained for administration and never needed on the board.
- for(const r of types.round){activateStartingCards(r);delete r.corrections;delete r.groupChanges;r.format??='individual';}
+ for(const r of types.round){
+  // Round history distinguishes unjoined legacy invitations from the cards enabled for scoring.
+  const unjoined=Object.keys(r.cards).filter(id=>r.cards[id].status==='invited'&&!Object.keys(r.cards[id].scores).length);
+  if(unjoined.length)r.unjoinedCards=unjoined;
+  activateStartingCards(r);delete r.corrections;delete r.groupChanges;r.format??='individual';
+ }
  const queue=me.admin?{registrations:(await db.prepare('SELECT id,email,name,hcp,submitted FROM registrations ORDER BY submitted,id').all()).results}:{};
  return {...queue,defaultCourse:settings.results.find(x=>x.k==='course')?.value,me:me.id,players:p.results,courses:types.course,seasons:types.season,rounds:types.round};
 }
