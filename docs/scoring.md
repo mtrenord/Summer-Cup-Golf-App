@@ -57,6 +57,10 @@ Playing cards and withdrawn cards with recorded scores may appear in a season ta
 A round manager can open a finished card through its leaderboard or available history link and select a hole to correct. The server stores the editor, reason, timestamp and before/after values. The client’s next refresh recalculates displayed points from the corrected card.
 
 
+## Browse a season’s rounds
+
+Open **Season**, choose a season, then select a live or final round under **Round history**. The list starts with the newest rounds. From the leaderboard, choose any player or group to view its scorecard. **Back to season rounds** returns to the selected season and the same position in the list. Scorecards use their original round snapshots and standard editing permissions.
+
 ## Ambrose Stableford
 
 A season can use Individual Stableford or Ambrose Stableford. Earlier seasons and rounds use Individual Stableford by default. Season scoring and standings formats lock after the first round. Each new round saves its course, format, group membership, round handicaps and novelty rule.

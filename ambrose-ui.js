@@ -234,6 +234,7 @@ function ambroseBoard(r,entries){
   (!t.played?button('No-show · '+cardName(r,id),"changeStatus('absent',"+id+")"):'')+
   button('Withdraw · '+cardName(r,id),"changeStatus('withdraw',"+id+")")).join(' ');
  return '<h1>Round leaderboard</h1><p>'+esc(r.course.name)+' · '+today(r)+' · Ambrose Stableford · '+(r.closed?'Final':'Live')+'</p>'+
+  backToSeasonRounds()+
   (r.ambrose.minimumDrives!==undefined?'<p>'+esc(ambroseRulesCaption(r.ambrose))+'</p>':'')+
   (r.ambrose.extraPutt?'<p>'+esc(fourthPuttSummary(r,roundGroupSizes(r)))+'</p>':'')+
   section('Group standings',ambroseTable('Ambrose group standings',['Rank','Group','Members','Holes','Points','Status'],rows))+
@@ -294,5 +295,5 @@ function ambroseCard(r,c,canEdit){
   (fourthPuttGroups(r.ambrose,roundGroupSizes(r)).includes(String(pid))?'<p>A fourth putt is available to this group.</p>':'')+
   (drives?section('Drive tally',driveProgressView(r,pid)):'')+
   section('Hole scores',ambroseTable('Ambrose hole scores',headers,rows)+'<p><strong>'+totalsRow.points+' points</strong> from '+totalsRow.played+' scored holes.</p>')+
-  '<div class="row">'+button('Round leaderboard',"go('Round board')")+score+'</div>';
+  '<div class="row">'+button('Round leaderboard',"go('Round board')")+backToSeasonRounds()+score+'</div>';
 }

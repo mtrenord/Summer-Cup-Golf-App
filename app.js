@@ -9,6 +9,8 @@ let statusReview, editing, profilePlayer, cardFromScoring=false;
 // state holds the last server response. rid, pid, hole and sid select a round, card, hole and season.
 // The pending, online and serial flags coordinate saves, connectivity and response order.
 let state, page='Rounds', rid, pid, hole=1, sid, selectedHistory, pending=false, online=true, serial=0;
+let seasonRoundReturn;
+const roundViews=['Round board','Card','Score','Confirm status','Edit groups','Review groups'];
 // Resolve roster IDs as numbers or string keys from round cards. Use an empty label for missing entries.
 const nameOf = id => state.players.find(p=>p.id==id)?.name || '';
 // Read the selected round from the latest server snapshot using rid.
@@ -126,12 +128,30 @@ document.addEventListener('click',event=>{
 // Switch between in-app views without a page reload. Record when the selected scorecard came from scoring.
 function go(next){
  closeMenu();
+ const returning=next==='Season'?seasonRoundReturn:null;
+ if(!roundViews.includes(next))seasonRoundReturn=null;
+ if(returning)sid=returning.season;
  cardFromScoring=page==='Score'&&next==='Card';
- page=next;draw();window.scrollTo(0,0);
+ page=next;draw();
+ if(returning){
+  const list=$('season-round-list');
+  if(list?.dataset.season===String(returning.season)){
+   list.scrollTop=returning.listTop;
+   $('season-round-'+returning.round)?.querySelector('button')?.focus({preventScroll:true});
+  }
+ }
+ window.scrollTo(0,returning?.pageTop??0);
  if(cardFromScoring)$('scorecard-heading').focus();
 }
 // Select a round and player, reset the hole to that round’s start, and open the requested view.
-function openRound(id,player,view){rid=id;pid=player;hole=round().start;go(view);}
+function openRound(id,player,view){
+ seasonRoundReturn=page==='Season'?{season:sid,round:id,listTop:$('season-round-list').scrollTop,pageTop:window.scrollY}:null;
+ rid=id;pid=player;hole=round().start;go(view);
+}
+// Show a return action only when the selected round was opened from its season.
+function backToSeasonRounds(){
+ return seasonRoundReturn?.round===rid?button('Back to season rounds',"go('Season')"):'';
+}
 // Move around the 18-hole sequence with wraparound at holes 1 and 18.
 function moveHole(amount){hole=(hole-1+amount+18)%18+1;draw();}
 // Allocate full handicap cycles across 18 holes, then distribute positive extras to low indexes.
@@ -167,12 +187,24 @@ function draw(){
  const tabs=['Rounds','Season','History','Profile',...(admin()?['Admin']:[]),'Help'];
  $('nav').innerHTML=tabs.map(t=>button(t,"go('"+t+"')",page===t?'current':'')).join('');
  const views={'Pending registrations':registrationsView,'Help':helpView,'Rounds':roundsView,'Confirm status':statusView,'Edit record':editView,'New round':setupView,'Set up groups':groupSetupView,'Edit groups':groupEditView,'Review groups':groupReviewView,'Score':scoreView,'Card':cardView,'Round board':boardView,'Season':seasonView,'History':historyView,'Admin':adminView,'Profile':profileView,'Edit player profile':profileView};
+ const seasonList=page==='Season'?$('season-round-list'):null;
+ const seasonPosition=seasonList?.dataset?.season===String(sid)?{
+  top:seasonList.scrollTop,focus:document.activeElement===seasonList?seasonList.id:
+   document.activeElement?.closest('[id^="season-round-"]')?.id
+ }:null;
+ const seasonPickerFocused=page==='Season'&&document.activeElement?.id==='season-picker';
  if(page!=='History')historyPanels.clear();
  else for(const panel of document.querySelectorAll('.history-panel')){
   const list=panel.querySelector('.history-list');
   historyPanels.set(panel.id,{open:panel.open,top:list.scrollTop,left:list.scrollLeft});
  }
  $('app').innerHTML=views[page]();
+ if(seasonPosition&&$('season-round-list')?.dataset.season===String(sid)){
+  $('season-round-list').scrollTop=seasonPosition.top;
+  const focused=$(seasonPosition.focus??'');
+  (focused?.id==='season-round-list'?focused:focused?.querySelector('button'))?.focus({preventScroll:true});
+ }
+ if(seasonPickerFocused)$('season-picker')?.focus({preventScroll:true});
  if(page==='Edit record'&&editing?.kind==='course'&&typeof showCourseProviderActions==='function')
   showCourseProviderActions(editing.record.id,Boolean(editing.record.provider));
  if(page==='History')sizeHistoryLists();
@@ -210,6 +242,7 @@ function helpView(){
   topic('Read leaderboards and find past rounds', `<p><b>Live leaderboard</b> ranks players by total round points. Tap a player’s name to see their card. A finished card counts towards the season as soon as it’s confirmed, even while the round is still open.</p>
    <p>The leaderboard below <b>Active rounds</b> shows the default season. Select <b>View full standings</b> for details or open <b>☰ → Season</b> to choose another season.</p>
    <p><b>☰ → Season</b> ranks players by points per scored hole across their finished cards. For example, 12 points across 6 scored holes gives 2.00 points per hole. A zero-point hole counts in the six. The eligibility rule above the table tells you how many qualifying rounds you need and the minimum holes per qualifying round.</p>
+   <p>From <b>☰ → Season</b>, choose a season and open a round under <b>Round history</b>. Tap a player or group on the round leaderboard to see their scorecard. <b>Back to season rounds</b> takes you back to the same place in the list.</p>
    <p>Under <b>☰ → History</b>, open <b>My finished rounds</b> to see your own finished cards, or <b>Final round leaderboards</b> to see closed rounds.</p>`),
   topic('Score and view an Ambrose round', `<p>Each group shares one card. Use <b>Scoring for</b> to enter gross strokes or a pickup for any playing group in your round. The current hole stays selected when you switch. You can finish your own group’s card. The scoring screen shows the group handicap, points and who last edited the current hole. Use <b>Finish group card</b> to submit the card for season standings.</p><p>The round leaderboard lists each group and its members. Open a group scorecard to see gross strokes, handicap shots, net strokes and Stableford points. <b>History</b> lists your finished group cards.</p>`),
   topic('Play Ambrose and track selected drives', `<p>Everyone tees off. Choose the best shot and place the other balls within one handspan of the selected ball. Repeat until holed. Play from the same hazard when the selected ball is in a hazard. On the green, mark the selected ball and play from its marked position.</p><p>Use <b>Selected drive</b> to record whose tee shot the team used. A drive counts once the hole has a gross score or a pickup. The drive tally shows how many each player still needs before finishing. The round leaderboard shows which teams may take a fourth putt. Any member of an eligible team may take it.</p>`),
@@ -502,7 +535,7 @@ function cardView(){
  // Add the final totals after the individual holes and both nine-hole subtotals.
  const t=totals(r,c);rows+=row(['Total','',strokes(t,'raw'),strokes(t,'adj'),t.points,''],'total');
  const back=cardFromScoring?'<p>'+button('Back to scoring',"go('Score')")+'</p>':'';
- return '<h1 id="scorecard-heading" tabindex="-1">Scorecard</h1>'+back+'<p>'+esc(nameOf(pid))+' · '+esc(r.course.name)+' · Handicap '+c.hcp+'</p>'+section(today(r),table(['Hole','Par','Actual','Adjusted','Points','Novelty'],rows))+'<div class="row">'+button('Round leaderboard',"go('Round board')")+(canEdit&&!cardFromScoring?button(c.status==='finished'?'Correct a hole':'Resume scoring',"go('Score')"):'')+'</div>';
+ return '<h1 id="scorecard-heading" tabindex="-1">Scorecard</h1>'+back+'<p>'+esc(nameOf(pid))+' · '+esc(r.course.name)+' · Handicap '+c.hcp+'</p>'+section(today(r),table(['Hole','Par','Actual','Adjusted','Points','Novelty'],rows))+'<div class="row">'+button('Round leaderboard',"go('Round board')")+backToSeasonRounds()+(canEdit&&!cardFromScoring?button(c.status==='finished'?'Correct a hole':'Resume scoring',"go('Score')"):'')+'</div>';
 }
 // Rank cards by round points. Show participation actions appropriate to the viewer, card status and round closure.
 function boardView(){
@@ -517,13 +550,23 @@ function boardView(){
  const own=r.cards[state.me];let resume='';
  if(participates(r)&&!r.closed&&Object.values(r.cards).some(c=>c.status==='playing'))resume=button('Open scoring','pid=state.me;go("Score")','primary');
  if(!r.closed&&(!own||own.status==='invited'))resume=button('Join round','join('+rid+')','primary');
- return '<h1>Round leaderboard</h1><p>'+esc(r.course.name)+' · '+today(r)+' · '+(r.closed?'Final':'Live')+'</p>'+section('Standings',table(['Player','Status','Holes','Actual','Adjusted','Points'],rows))+resume+(actions?'<details><summary>Manage participation</summary><div class="row">'+actions+'</div></details>':'');
+ return '<h1>Round leaderboard</h1><p>'+esc(r.course.name)+' · '+today(r)+' · '+(r.closed?'Final':'Live')+'</p>'+backToSeasonRounds()+section('Standings',table(['Player','Status','Holes','Actual','Adjusted','Points'],rows))+resume+(actions?'<details><summary>Manage participation</summary><div class="row">'+actions+'</div></details>':'');
 }
 // Select a season by ID, default or fallback and display its qualification thresholds and full table.
 function seasonView(){
  if(!state.seasons.length)return '<h1>Season standings</h1><p>No seasons yet.</p>';
  const s=state.seasons.find(x=>x.id==sid)||state.seasons.find(x=>x.default)||state.seasons[0];sid=s.id;
- return '<h1>Season standings</h1><label>Season<select onchange="sid=+this.value;draw()">'+options(state.seasons,sid)+'</select></label>'+section(s.name,'<p>'+modeLabel(s)+'</p><p>Title eligibility: '+s.minimum+' qualifying rounds of at least '+s.holes+' scored holes each.</p>'+seasonTable(s)) ;
+ return '<h1>Season standings</h1><label>Season<select id="season-picker" onchange="sid=+this.value;draw()">'+options(state.seasons,sid)+'</select></label>'+section(s.name,'<p>'+modeLabel(s)+'</p><p>Title eligibility: '+s.minimum+' qualifying rounds of at least '+s.holes+' scored holes each.</p>'+seasonTable(s))+seasonRoundHistory(s);
+}
+// List every recorded round for the selected season, latest first with ID as a tie-breaker.
+function seasonRoundHistory(season){
+ const rounds=state.rounds.filter(r=>r.season===season.id).sort((a,b)=>b.stamp-a.stamp||b.id-a.id);
+ if(!rounds.length)return section('Round history','<p>No rounds recorded for this season.</p>');
+ const rows=rounds.map(r=>'<li id="season-round-'+r.id+'">'+
+  button(r.course.name+' · '+today(r),'openRound('+r.id+','+ownCardId(r)+',"Round board")','link')+
+  '<p>'+esc(modeLabel(r))+' · '+(r.closed?'Final':'Live')+'</p></li>').join('');
+ return section('Round history','<div id="season-round-list" class="season-round-list" data-season="'+season.id+
+  '" role="region" aria-label="Season round history" tabindex="0"><ul>'+rows+'</ul></div>');
 }
 // Provide the compact points-per-hole summary for the default season on the Rounds screen.
 function homeSeasonBoard(){
